@@ -74,7 +74,7 @@ input[type=text],textarea{width:100%;border:2px solid var(--line);background:var
 textarea{min-height:84px;resize:vertical}
 .step{display:flex;align-items:center;gap:10px}
 .step button{width:56px;height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:26px;font-weight:500;flex:none}
-.step input{width:110px;text-align:center;font-size:26px;font-weight:500;border:2px solid var(--line);background:var(--card);border-radius:14px;height:56px}
+.step input{width:140px;text-align:center;font-size:26px;font-weight:500;border:2px solid var(--line);background:var(--card);border-radius:14px;height:56px}
 .bag{border:2px dashed var(--kraft);border-radius:16px;padding:4px 14px;margin:18px 0}
 .err{color:var(--red);font-size:14px;margin-top:6px;display:none}
 .bad .err{display:block}
@@ -190,8 +190,8 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <dl>
       <div><dt>الجهة الطالبة</dt><dd>المدير العام</dd></div>
       <div><dt>المسؤول عن الدراسة</dt><dd><b>حمزة أبو فودة</b></dd></div>
-      <div><dt>مدة الدراسة</dt><dd><b>20 يوم عمل</b></dd></div>
-      <div><dt>طريقة التسجيل</dt><dd>تُسجَّل كل عملية <b>3 مرات على الأقل</b> من الشغل الفعلي، على أوامر عمل مختلفة.</dd></div>
+      <div><dt>مدة الدراسة</dt><dd><b>30 يوم عمل</b></dd></div>
+      <div><dt>طريقة التسجيل</dt><dd>تسجيل <b>3 قراءات فعلية على الأقل</b> لكل مرحلة عمل، وعلى أوامر عمل مختلفة.</dd></div>
       <div><dt>ملاحظة</dt><dd>هذه الدراسة مستقلة، ولا تتعارض مع أي تقرير أو نظام معمول به حالياً في المصنع.</dd></div>
     </dl>
   </aside>
@@ -215,7 +215,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 </div></header>
 
 <main id="secOps">
-  <input type="text" id="q" placeholder="ابحث برقم أمر العمل أو اسم العملية…" autocomplete="off" style="margin-bottom:12px">
+  <input type="text" id="q" placeholder="ابحث برقم أمر العمل أو اسم المرحلة…" autocomplete="off" style="margin-bottom:12px">
   <div class="tabs" id="tabs" role="toolbar"></div>
   <div class="tabs" id="people" role="toolbar"></div>
   <div class="grid" id="list"><div class="empty">جاري التحميل…</div></div>
@@ -232,25 +232,25 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 <div class="over" id="over"><form class="sheet" id="form" novalidate>
   <h2 id="ftitle">عملية جديدة</h2>
   <div class="f" data-k="wo"><label for="wo">رقم أمر العمل</label><input type="text" id="wo" dir="ltr" autocomplete="off" placeholder="مثلاً: 2451" style="max-width:260px;text-align:right"><div class="err">اكتب رقم أمر العمل</div></div>
-  <div class="f" data-k="product"><label for="product">المنتج / نوع الشغل</label><input type="text" id="product" placeholder="مثلاً: علبة كرتون مقوّى"><div class="hint">اكتبه حسب أمر العمل، بنفس الاسم المكتوب فيه.</div><div class="err">اكتب المنتج أو نوع الشغل</div></div>
-  <div class="f" data-k="dept"><div class="lb">القسم</div><div class="chips" data-f="dept"></div><div class="err">اختار القسم</div></div>
-  <div class="f" data-k="name"><label for="name">اسم العملية</label><input type="text" id="name" placeholder="مثلاً: تلزيق سيليكون" list="names">
-    <div class="hint">⚠ انتبه تكتب اسم العملية بنفس التسمية كل مرة. إذا العملية مكتوبة قبل، اختارها من القائمة اللي بتطلع وانت بتكتب.</div>
-    <datalist id="names"></datalist><div class="err">اكتب اسم العملية</div></div>
-  <div class="f" data-k="unit"><div class="lb">شو بنعدّ؟</div><div class="chips" data-f="unit"></div><div class="err">اختار علبة أو كيس</div></div>
+  <div class="f" data-k="product"><label for="product">نوع العمل</label><input type="text" id="product" placeholder="مثلاً: علبة كرتون مقوّى"><div class="hint">حسب أمر العمل.</div><div class="err">اكتب نوع العمل</div></div>
+  <div class="f" data-k="unit"><div class="lb">تصنيف العمل</div><div class="chips" data-f="unit"></div><div class="err">اختار تصنيف العمل</div></div>
   <div class="bag" id="bag">
     <div class="f" data-k="reinf"><div class="lb">تقوية</div><div class="chips" data-f="reinf"></div><div class="err">اختار التقوية</div></div>
     <div class="f" data-k="handle"><div class="lb">نوع اليد</div><div class="chips" data-f="handle"></div><div class="err">اختار نوع اليد</div></div>
     <div class="f" data-k="bottom"><div class="lb">التكعيب</div><div class="chips" data-f="bottom"></div><div class="err">اختار التكعيب</div></div>
   </div>
+  <div class="f" data-k="dept"><div class="lb">القسم</div><div class="chips" data-f="dept"></div><div class="err">اختار القسم</div></div>
+  <div class="f" data-k="name"><label for="name">اسم المرحلة</label><input type="text" id="name" placeholder="مثلاً: تلزيق سيليكون" list="names">
+    <div class="hint">⚠ يرجى كتابة نوع المرحلة بنفس التسمية كل مرة. إذا كانت المرحلة مسجّلة سابقاً، يرجى اختيارها من القائمة التي تظهر أثناء الكتابة.</div>
+    <datalist id="names"></datalist><div class="err">اكتب اسم المرحلة</div></div>
   <div class="f" data-k="size"><div class="lb">المقاس</div><div class="chips" data-f="size"></div><div class="err">اختار المقاس</div></div>
   <div class="f" data-k="mode"><div class="lb">يدوي أو ماكينة</div><div class="chips" data-f="mode"></div><div class="err">اختار يدوي أو ماكينة</div></div>
-  <div class="f" data-k="workers"><label for="workers">كم عامل اشتغلوا على هاي العملية؟</label>
-    <div class="step"><button type="button" data-st="workers" data-d="-1" aria-label="أقل">−</button><input id="workers" inputmode="numeric" value="0"><button type="button" data-st="workers" data-d="1" aria-label="أكثر">+</button></div>
+  <div class="f" data-k="workers"><label for="workers">عدد العمال على هذه المرحلة</label>
+    <div class="step"><button type="button" data-st="workers" data-d="-1" aria-label="أقل">−</button><input id="workers" inputmode="numeric" placeholder="مثلاً 5"><button type="button" data-st="workers" data-d="1" aria-label="أكثر">+</button></div>
     <div class="err">لازم عامل واحد على الأقل</div></div>
-  <div class="f" data-k="team"><label for="team">كم <span class="u">قطعة</span> طلّعوا كلهم مع بعض بساعة وحدة؟</label>
-    <div class="hint">اكتب الرقم اللي عدّيته فعلياً خلال ساعة كاملة، لكل العمال مع بعض. لا تقسم ولا تحسب، النظام بيحسب لحاله.</div>
-    <div class="step"><button type="button" data-st="team" data-d="-1" aria-label="أقل">−</button><input id="team" inputmode="decimal" value="0"><button type="button" data-st="team" data-d="1" aria-label="أكثر">+</button></div>
+  <div class="f" data-k="team"><label for="team">عدد القطع المنتجة — ساعة واحدة</label>
+    <div class="hint">الرجاء كتابة الناتج الفعلي خلال ساعة كاملة، سواء فرد أو جماعة، دون تقسيم الكميات على الأفراد.</div>
+    <div class="step"><button type="button" data-st="team" data-d="-1" aria-label="أقل">−</button><input id="team" inputmode="decimal" placeholder="مثلاً 50"><button type="button" data-st="team" data-d="1" aria-label="أكثر">+</button></div>
     <div class="err">لازم رقم أكبر من صفر</div></div>
   <div class="f"><label for="notes">ملاحظات <small>(اختياري: صعوبات، شو بأثر على السرعة)</small></label><textarea id="notes"></textarea></div>
   <div class="live">
