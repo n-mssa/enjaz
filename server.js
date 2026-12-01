@@ -48,6 +48,7 @@ async function initDb() {
   await pool.query(`CREATE TABLE IF NOT EXISTS operations (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
+    work_order VARCHAR(30) NOT NULL DEFAULT '',
     dept VARCHAR(30) NOT NULL,
     name VARCHAR(150) NOT NULL,
     product VARCHAR(150) NOT NULL DEFAULT '',
@@ -63,9 +64,17 @@ async function initDb() {
     notes TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX (user_id), INDEX (dept),
+    INDEX (user_id), INDEX (dept), INDEX (work_order),
     CONSTRAINT fk_ops_user FOREIGN KEY (user_id) REFERENCES users(id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+  // ترقية: إضافة عمود رقم أمر العمل للقواعد اللي انعملت قبل
+  const [[{ c }]] = await pool.query(
+    "SELECT COUNT(*) c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='operations' AND COLUMN_NAME='work_order'");
+  if (c === 0) {
+    await pool.query("ALTER TABLE operations ADD COLUMN work_order VARCHAR(30) NOT NULL DEFAULT '' AFTER user_id, ADD INDEX (work_order)");
+    console.log('✓ انضاف عمود رقم أمر العمل');
+  }
 
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users WHERE role='admin'");
   if (n === 0) {
@@ -146,12 +155,13 @@ function cleanOp(b) {
   const s = (v, max) => String(v ?? '').trim().slice(0, max);
   const pick = k => (LISTS[k].includes(b[k]) ? b[k] : '');
   const op = {
-    dept: pick('dept'), name: s(b.name, 150), product: s(b.product, 150), unit: pick('unit'),
+    work_order: s(b.work_order, 30), dept: pick('dept'), name: s(b.name, 150), product: s(b.product, 150), unit: pick('unit'),
     reinf: '', handle: '', bottom: '', size: pick('size'), mode: pick('mode'),
     rate: Math.round(Number(b.rate) * 100) / 100, workers: Math.trunc(Number(b.workers)) || 1,
     src: pick('src'), notes: s(b.notes, 2000),
   };
   if (op.unit === 'كيس') { op.reinf = pick('reinf'); op.handle = pick('handle'); op.bottom = pick('bottom'); }
+  if (!op.work_order) return 'اكتب رقم أمر العمل';
   if (!op.dept) return 'اختار القسم';
   if (!op.name) return 'اكتب اسم العملية';
   if (!op.unit) return 'اختار علبة أو كيس';
@@ -200,10 +210,10 @@ app.delete('/api/operations/:id', auth, wrap(async (req, res) => {
 // تنزيل CSV بينفتح على Excel (للمدير)
 app.get('/api/export.csv', auth, adminOnly, wrap(async (req, res) => {
   const [rows] = await pool.query(OPS_SQL + ' ORDER BY FIELD(o.dept,?,?,?), o.created_at', LISTS.dept);
-  const H = ['القسم', 'اسم العملية', 'المنتج', 'وحدة العد', 'تقوية', 'نوع اليد', 'التكعيب', 'المقاس', 'يدوي أو ماكينة',
+  const H = ['رقم أمر العمل', 'القسم', 'اسم العملية', 'المنتج', 'وحدة العد', 'تقوية', 'نوع اليد', 'التكعيب', 'المقاس', 'يدوي أو ماكينة',
     'الإنتاج بالساعة', 'عدد العمال', 'مصدر الرقم', 'النقاط للوحدة', 'ملاحظات', 'أضافها', 'تاريخ الإضافة'];
   const q = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-  const lines = rows.map(o => [o.dept, o.name, o.product, o.unit, o.reinf, o.handle, o.bottom, o.size, o.mode, o.rate, o.workers,
+  const lines = rows.map(o => [o.work_order, o.dept, o.name, o.product, o.unit, o.reinf, o.handle, o.bottom, o.size, o.mode, o.rate, o.workers,
     o.src, Math.round(6000 / o.rate) / 100, o.notes, o.by_name, new Date(o.created_at).toISOString().slice(0, 10)].map(q).join(','));
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent('عمليات-التجليد.csv') });
   res.send('﻿' + [H.map(q).join(','), ...lines].join('\r\n'));

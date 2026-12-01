@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS operations (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   user_id    INT          NOT NULL,
+  work_order VARCHAR(30)  NOT NULL DEFAULT '',
   dept       VARCHAR(30)  NOT NULL,
   name       VARCHAR(150) NOT NULL,
   product    VARCHAR(150) NOT NULL DEFAULT '',
@@ -34,5 +35,6 @@ CREATE TABLE IF NOT EXISTS operations (
   updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX (user_id),
   INDEX (dept),
+  INDEX (work_order),
   CONSTRAINT fk_ops_user FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

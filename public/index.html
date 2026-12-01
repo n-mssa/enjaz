@@ -113,6 +113,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 .ulist{display:grid;gap:10px}
 .secHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .secHead h2{margin:0;font-size:22px}
+.wo{display:inline-block;font-size:13px;background:var(--kraft);color:#fff;border-radius:8px;padding:1px 10px;margin-inline-start:10px;direction:ltr;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -146,6 +147,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 </div></header>
 
 <main id="secOps">
+  <input type="text" id="q" placeholder="ابحث برقم أمر العمل أو اسم العملية…" autocomplete="off" style="margin-bottom:12px">
   <div class="tabs" id="tabs" role="toolbar"></div>
   <div class="tabs adm" id="people" role="toolbar"></div>
   <div class="grid" id="list"><div class="empty">جاري التحميل…</div></div>
@@ -161,6 +163,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 <!-- نموذج العملية -->
 <div class="over" id="over"><form class="sheet" id="form" novalidate>
   <h2 id="ftitle">عملية جديدة</h2>
+  <div class="f" data-k="wo"><label for="wo">رقم أمر العمل</label><input type="text" id="wo" dir="ltr" autocomplete="off" placeholder="مثلاً: 2451" style="max-width:260px;text-align:right"><div class="err">اكتب رقم أمر العمل</div></div>
   <div class="f" data-k="dept"><div class="lb">القسم</div><div class="chips" data-f="dept"></div><div class="err">اختار القسم</div></div>
   <div class="f" data-k="name"><label for="name">اسم العملية</label><input type="text" id="name" placeholder="مثلاً: تلزيق سيليكون"><div class="err">اكتب اسم العملية</div></div>
   <div class="f"><label for="product">المنتج / نوع الشغل <small>(اختياري)</small></label><input type="text" id="product" placeholder="مثلاً: علبة كرتون مقوّى"></div>

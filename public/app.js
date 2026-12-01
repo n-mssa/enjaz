@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pts = r => (r > 0 ? Math.round(6000 / r) / 100 : null);
 
-let me = null, ops = [], users = [], filter = 'الكل', person = 'all', edit = null, F = {}, view = 'ops', uEdit = null, uRole = 'supervisor';
+let q = '', me = null, ops = [], users = [], filter = 'الكل', person = 'all', edit = null, F = {}, view = 'ops', uEdit = null, uRole = 'supervisor';
 
 const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2600); };
 const isAdmin = () => me?.role === 'admin';
@@ -96,7 +96,7 @@ for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('clic
 function openForm(op) {
   edit = op ? op.id : null;
   F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: op?.size || '', mode: op?.mode || '', src: op?.src || '' };
-  $('name').value = op?.name || ''; $('product').value = op?.product || ''; $('notes').value = op?.notes || '';
+  $('wo').value = op?.work_order || ''; $('name').value = op?.name || ''; $('product').value = op?.product || ''; $('notes').value = op?.notes || '';
   $('rate').value = op?.rate || 0; $('workers').value = op?.workers || 1;
   $('ftitle').textContent = op ? 'تعديل العملية' : 'عملية جديدة';
   $('delBtn').hidden = !op;
@@ -109,12 +109,12 @@ $('cancel').onclick = closeForm;
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
-  const rate = parseFloat($('rate').value) || 0, name = $('name').value.trim();
-  const bad = { dept: !F.dept, name: !name, unit: !F.unit, rate: !(rate > 0) };
+  const rate = parseFloat($('rate').value) || 0, name = $('name').value.trim(), wo = $('wo').value.trim();
+  const bad = { wo: !wo, dept: !F.dept, name: !name, unit: !F.unit, rate: !(rate > 0) };
   let first = null;
   for (const f of document.querySelectorAll('#form .f[data-k]')) { const b = bad[f.dataset.k]; f.classList.toggle('bad', b); if (b && !first) first = f; }
   if (first) return first.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  const body = { ...F, name, product: $('product').value, rate, workers: parseInt($('workers').value) || 1, notes: $('notes').value };
+  const body = { ...F, work_order: wo, name, product: $('product').value, rate, workers: parseInt($('workers').value) || 1, notes: $('notes').value };
   $('saveBtn').disabled = true;
   try {
     await api(edit ? 'operations/' + edit : 'operations', { method: edit ? 'PUT' : 'POST', body });
@@ -140,18 +140,20 @@ function render() {
   $('people').innerHTML = `<button class="tab" data-p="all" aria-pressed="${person === 'all'}">كل المشرفين<b>${ops.length}</b></button>` +
     ppl.map(([id, n]) => `<button class="tab" data-p="${id}" aria-pressed="${person === String(id)}">${esc(n)}<b>${ops.filter(o => o.user_id === id).length}</b></button>`).join('');
   $('sub').textContent = `${ops.length} عملية مسجّلة · الهدف اليومي 480 نقطة (8 ساعات صافي)`;
-  const list = pool.filter(o => filter === 'الكل' || o.dept === filter);
-  if (!list.length) { $('list').innerHTML = `<div class="empty">لسا ما في عمليات${filter !== 'الكل' ? ' بهاد القسم' : ''}.<br>اضغط «+ إضافة عملية» وابدأ.</div>`; return; }
+  const qq = q.trim().toLowerCase();
+  const list = pool.filter(o => (filter === 'الكل' || o.dept === filter) && (!qq || String(o.work_order).toLowerCase().includes(qq) || o.name.toLowerCase().includes(qq)));
+  if (!list.length) { $('list').innerHTML = qq ? `<div class="empty">ما في نتائج لـ «${esc(q.trim())}».</div>` : `<div class="empty">لسا ما في عمليات${filter !== 'الكل' ? ' بهاد القسم' : ''}.<br>اضغط «+ إضافة عملية» وابدأ.</div>`; return; }
   $('list').innerHTML = list.map(o => {
     const tags = [o.product, o.size, o.mode, o.reinf, o.handle, o.bottom].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('');
     const p = pts(o.rate), mine = o.user_id === me.id;
-    return `<button class="card" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}</div><h3>${esc(o.name)}</h3></div>
+    return `<button class="card" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}${o.work_order ? `<span class="wo">أمر عمل ${esc(o.work_order)}</span>` : ''}</div><h3>${esc(o.name)}</h3></div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
       <div class="pts"><strong>${p ?? '—'}</strong><span>نقطة لكل ${esc(o.unit)}</span></div>
       <div class="meta"><span>${esc(o.rate)} ${esc(o.unit)} بالساعة</span><span>${esc(o.workers)} عامل</span>${o.src ? `<span class="${o.src === 'قياس فعلي' ? '' : 'est'}">${esc(o.src)}</span>` : ''}</div>
       <div class="by">${mine ? 'أضفتها إنت' : 'أضافها: ' + esc(o.by_name)}${canTouch(o) ? '' : ' · <span class="lock">للعرض فقط</span>'}</div></button>`;
   }).join('');
 }
+$('q').addEventListener('input', e => { q = e.target.value; render(); });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) { filter = b.dataset.t; render(); } });
 $('people').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) { person = b.dataset.p; render(); } });
 $('list').addEventListener('click', e => {
