@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>عمليات قسم التجليد — المصنع الوطني</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+/* VOICE: plain, calm, big — a tool for people who don't like screens
+   IDEA: a job ticket in the factory colours
+   PICTURE: the operation cards themselves, each with its points stamped large
+   COLOUR and TYPE: logo blue-slate #4C7284 band, logo orange #DE5E49 for points and actions; Alexandria light
+   LAYOUT: one column on phone, card grid on desktop; add button always in reach */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f5,#151a1c);--card:light-dark(#ffffff,#1e2629);--ink:light-dark(#22303a,#e9eef0);
+--soft:light-dark(#65767d,#9fb0b6);--line:light-dark(#dde3e5,#33403f);--kraft:light-dark(#4c7284,#2a3f49);
+--kraftInk:#ffffff;--acc:light-dark(#c4472f,#f0846f);--accBg:light-dark(#fbe7e3,#3d2420);
+--chip:light-dark(#eef1f2,#28322f);--red:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.55 Alexandria,Tahoma,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+strong,b,h1,h2,h3{font-weight:500}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--kraft);color:var(--kraftInk);padding:22px max(5vw,16px) 18px}
+.top{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.1;font-weight:500}
+.sub{margin:4px 0 0;font-size:15px;opacity:.85}
+.brand{display:flex;align-items:center;gap:16px}
+.brand img{height:64px;width:auto;flex:none}
+.who{display:inline-flex;align-items:center;gap:8px;font-size:14px;background:#ffffff22;border-radius:999px;padding:4px 12px 4px 4px;margin-top:8px}
+.who img{width:26px;height:26px;border-radius:50%}
+.who:empty{display:none}
+.by{font-size:13px;color:var(--soft)}
+.lock{font-size:13px;color:var(--soft)}
+@media(max-width:600px){.brand img{height:50px}}
+.btn{border:0;border-radius:14px;min-height:52px;padding:0 22px;font-weight:500;font-size:17px}
+.add{background:#de5e49;color:#fff}
+.ghost{background:transparent;border:2px solid currentColor}
+main{max-width:1100px;margin:auto;padding:18px max(5vw,16px) 110px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
+.tab{flex:none;border:2px solid var(--line);background:var(--card);border-radius:999px;min-height:44px;padding:0 18px;font-weight:400}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab b{font-weight:300;opacity:.7;margin-inline-start:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:10px;text-align:start;width:100%}
+.card h3{margin:0;font-size:19px;line-height:1.3;font-weight:500}
+.dept{font-size:13px;color:var(--soft)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{background:var(--chip);border-radius:8px;padding:2px 10px;font-size:13px}
+.pts{display:flex;align-items:baseline;gap:8px;background:var(--accBg);color:var(--acc);border-radius:12px;padding:10px 14px}
+.pts strong{font-size:30px;line-height:1}
+.pts span{font-size:14px}
+.meta{font-size:13px;color:var(--soft);display:flex;flex-wrap:wrap;gap:4px 14px}
+.est{color:var(--red)}
+.empty{text-align:center;padding:60px 16px;color:var(--soft);font-size:17px}
+.state{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 16px;margin-bottom:14px;color:var(--soft)}
+.fab{position:fixed;inset-inline-start:16px;bottom:16px;z-index:5;box-shadow:0 8px 24px #0003;display:none}
+.over{position:fixed;inset:0;background:#0007;z-index:10;display:none;align-items:flex-end;justify-content:center}
+.over.on{display:flex}
+.sheet{background:var(--bg);width:min(680px,100%);max-height:94vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px 18px 0}
+@media(min-width:700px){.over{align-items:center}.sheet{border-radius:22px}}
+.sheet h2{margin:0 0 6px;font-size:24px;font-weight:500}
+.f{margin:18px 0}
+.f>label,.f>.lb{display:block;font-weight:500;margin-bottom:8px;font-size:17px}
+.f small{font-weight:300;color:var(--soft);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:12px;min-height:50px;padding:0 18px;font-size:16px}
+.chip[aria-pressed=true]{border-color:var(--acc);background:var(--accBg);color:var(--acc);font-weight:400}
+input[type=text],textarea{width:100%;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font-size:17px;min-height:52px}
+textarea{min-height:84px;resize:vertical}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:56px;height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:26px;font-weight:500;flex:none}
+.step input{width:110px;text-align:center;font-size:26px;font-weight:500;border:2px solid var(--line);background:var(--card);border-radius:14px;height:56px}
+.bag{border:2px dashed var(--kraft);border-radius:16px;padding:4px 14px;margin:18px 0}
+.err{color:var(--red);font-size:14px;margin-top:6px;display:none}
+.bad .err{display:block}
+.live{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.live .res{font-size:15px;color:var(--soft)}
+.live .res strong{color:var(--acc);font-size:24px}
+.save{background:#de5e49;color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.del{background:transparent;color:var(--red);border:2px solid var(--red)}
+.box{background:var(--bg);border-radius:20px;padding:22px;width:min(420px,92vw);margin:auto}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;z-index:20;display:none}
+@media(max-width:600px){.top .btn{display:none}.fab{display:block}}
+@media(prefers-reduced-motion:no-preference){.sheet{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}}
+
+.hidden{display:none!important}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--kraft);padding:24px}
+.login form{background:var(--bg);border-radius:22px;padding:28px 22px;width:min(400px,100%);display:grid;gap:4px}
+.login .lg{background:var(--kraft);border-radius:16px;padding:18px;display:grid;place-items:center;margin-bottom:10px}
+.login .lg img{height:90px}
+.login h1{font-size:24px;color:var(--ink);text-align:center;margin:6px 0 8px}
+.login .btn{width:100%;margin-top:14px}
+.msg{color:var(--red);font-size:14px;min-height:20px;margin-top:8px;text-align:center}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.nav button{background:#ffffff1f;border:0;color:#fff;border-radius:10px;min-height:40px;padding:0 14px;font-size:14px}
+.nav button[aria-current=true]{background:#fff;color:#2a3f49}
+.who{display:inline-flex;font-size:14px;background:#ffffff22;border-radius:999px;padding:4px 14px;margin-top:8px}
+input[type=password]{width:100%;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font-size:17px;min-height:52px}
+.ucard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.ucard h3{margin:0;font-size:18px}
+.ucard .meta{margin-top:2px}
+.badge{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--chip)}
+.badge.ad{background:var(--accBg);color:var(--acc)}
+.badge.off{background:#b3261e22;color:var(--red)}
+.ubtns{display:flex;gap:6px;flex-wrap:wrap}
+.ubtns button{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;padding:0 12px;font-size:14px}
+.ulist{display:grid;gap:10px}
+.secHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.secHead h2{margin:0;font-size:22px}
+</style>
+</head>
+<body>
+
+<!-- شاشة الدخول -->
+<section class="login hidden" id="vLogin">
+  <form id="loginForm" novalidate>
+    <div class="lg"><img src="logo_white.svg" alt="المصنع الوطني"></div>
+    <h1>نظام عمليات التجليد</h1>
+    <div class="f" style="margin:8px 0"><label for="lu">اسم المستخدم</label><input type="text" id="lu" autocomplete="username" autocapitalize="off" spellcheck="false" dir="ltr"></div>
+    <div class="f" style="margin:8px 0"><label for="lp">كلمة السر</label><input type="password" id="lp" autocomplete="current-password" dir="ltr"></div>
+    <button class="btn save" id="loginBtn">دخول</button>
+    <div class="msg" id="loginMsg"></div>
+  </form>
+</section>
+
+<!-- التطبيق -->
+<div id="vApp" class="hidden">
+<header><div class="top">
+  <div class="brand"><img src="logo_white.svg" alt="المصنع الوطني"><div>
+    <h1>عمليات قسم التجليد</h1><p class="sub" id="sub"></p>
+    <div class="who" id="who"></div>
+    <nav class="nav" id="nav">
+      <button data-v="ops" aria-current="true">العمليات</button>
+      <button data-v="users" class="adm">المستخدمين</button>
+      <button data-v="pw">تغيير كلمة السر</button>
+      <button data-v="out">خروج</button>
+    </nav>
+  </div></div>
+  <div class="row" id="opsBtns"><a class="btn ghost adm" id="exp" href="api/export.csv" style="display:inline-flex;align-items:center;text-decoration:none;color:#fff">تنزيل الجدول</a><button class="btn add" id="addTop">+ إضافة عملية</button></div>
+</div></header>
+
+<main id="secOps">
+  <div class="tabs" id="tabs" role="toolbar"></div>
+  <div class="tabs adm" id="people" role="toolbar"></div>
+  <div class="grid" id="list"><div class="empty">جاري التحميل…</div></div>
+</main>
+<button class="btn add fab" id="addFab">+ إضافة عملية</button>
+
+<main id="secUsers" class="hidden">
+  <div class="secHead"><h2>المستخدمين</h2><button class="btn add" id="addUser">+ مستخدم جديد</button></div>
+  <div class="ulist" id="ulist"></div>
+</main>
+</div>
+
+<!-- نموذج العملية -->
+<div class="over" id="over"><form class="sheet" id="form" novalidate>
+  <h2 id="ftitle">عملية جديدة</h2>
+  <div class="f" data-k="dept"><div class="lb">القسم</div><div class="chips" data-f="dept"></div><div class="err">اختار القسم</div></div>
+  <div class="f" data-k="name"><label for="name">اسم العملية</label><input type="text" id="name" placeholder="مثلاً: تلزيق سيليكون"><div class="err">اكتب اسم العملية</div></div>
+  <div class="f"><label for="product">المنتج / نوع الشغل <small>(اختياري)</small></label><input type="text" id="product" placeholder="مثلاً: علبة كرتون مقوّى"></div>
+  <div class="f" data-k="unit"><div class="lb">شو بنعدّ؟</div><div class="chips" data-f="unit"></div><div class="err">اختار علبة أو كيس</div></div>
+  <div class="bag" id="bag">
+    <div class="f"><div class="lb">تقوية</div><div class="chips" data-f="reinf"></div></div>
+    <div class="f"><div class="lb">نوع اليد</div><div class="chips" data-f="handle"></div></div>
+    <div class="f"><div class="lb">التكعيب</div><div class="chips" data-f="bottom"></div></div>
+  </div>
+  <div class="f"><div class="lb">المقاس</div><div class="chips" data-f="size"></div></div>
+  <div class="f"><div class="lb">يدوي أو ماكينة</div><div class="chips" data-f="mode"></div></div>
+  <div class="f" data-k="rate"><label for="rate">كم <span class="u">قطعة</span> بيطلّع العامل الواحد بالساعة؟</label>
+    <div class="step"><button type="button" data-st="rate" data-d="-1" aria-label="أقل">−</button><input id="rate" inputmode="decimal" value="0"><button type="button" data-st="rate" data-d="1" aria-label="أكثر">+</button></div>
+    <div class="err">لازم رقم أكبر من صفر</div></div>
+  <div class="f"><label for="workers">كم عامل على هاي العملية؟</label>
+    <div class="step"><button type="button" data-st="workers" data-d="-1" aria-label="أقل">−</button><input id="workers" inputmode="numeric" value="1"><button type="button" data-st="workers" data-d="1" aria-label="أكثر">+</button></div></div>
+  <div class="f"><div class="lb">الرقم هاد…</div><div class="chips" data-f="src"></div></div>
+  <div class="f"><label for="notes">ملاحظات <small>(صعوبات، شو بأثر على السرعة)</small></label><textarea id="notes"></textarea></div>
+  <div class="live">
+    <div class="res" id="res"></div>
+    <div class="row"><button type="button" class="btn del" id="delBtn" hidden>حذف</button><button type="button" class="btn ghost" id="cancel">إلغاء</button><button type="submit" class="btn save" id="saveBtn">حفظ</button></div>
+  </div>
+</form></div>
+
+<!-- نموذج المستخدم -->
+<div class="over" id="uOver"><form class="sheet" id="uForm" novalidate>
+  <h2 id="uTitle">مستخدم جديد</h2>
+  <div class="f"><label for="uName">الاسم الكامل</label><input type="text" id="uName"></div>
+  <div class="f" id="uUserF"><label for="uUser">اسم المستخدم <small>(إنجليزي، للدخول)</small></label><input type="text" id="uUser" dir="ltr" autocapitalize="off" spellcheck="false"></div>
+  <div class="f"><label for="uPass" id="uPassL">كلمة السر</label><input type="password" id="uPass" dir="ltr" autocomplete="new-password"></div>
+  <div class="f"><div class="lb">الصلاحية</div><div class="chips" id="uRole">
+    <button type="button" class="chip" data-r="supervisor">مشرف</button><button type="button" class="chip" data-r="admin">مدير</button></div></div>
+  <div class="msg" id="uMsg"></div>
+  <div class="live"><div></div><div class="row"><button type="button" class="btn ghost" id="uCancel">إلغاء</button><button class="btn save">حفظ</button></div></div>
+</form></div>
+
+<!-- تغيير كلمة السر -->
+<div class="over" id="pOver"><form class="sheet" id="pForm" novalidate>
+  <h2>تغيير كلمة السر</h2>
+  <div class="f"><label for="pCur">كلمة السر الحالية</label><input type="password" id="pCur" dir="ltr" autocomplete="current-password"></div>
+  <div class="f"><label for="pNew">كلمة السر الجديدة <small>(6 أحرف أو أكثر)</small></label><input type="password" id="pNew" dir="ltr" autocomplete="new-password"></div>
+  <div class="msg" id="pMsg"></div>
+  <div class="live"><div></div><div class="row"><button type="button" class="btn ghost" id="pCancel">إلغاء</button><button class="btn save">حفظ</button></div></div>
+</form></div>
+
+<div class="over" id="conf"><div class="box">
+  <h2 style="margin:0 0 8px;font-size:22px">حذف العملية؟</h2>
+  <p id="confTxt" style="margin:0 0 18px"></p>
+  <div class="row"><button class="btn del" id="yesDel">أيوه احذفها</button><button class="btn ghost" id="noDel">لا، ارجع</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

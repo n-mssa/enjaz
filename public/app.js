@@ -1,0 +1,221 @@
+{
+const DEPTS = ['تجليد ذكور', 'تجليد إناث', 'تجاري'];
+const OPT = {
+  dept: DEPTS, unit: ['علبة', 'كيس'], reinf: ['مع تقوية', 'بدون تقوية'], handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
+  bottom: ['عادي', 'قالب'], size: ['صغير', 'وسط', 'كبير', 'كل المقاسات'], mode: ['يدوي', 'ماكينة', 'يدوي + ماكينة'], src: ['قياس فعلي', 'تقدير / خبرة'],
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pts = r => (r > 0 ? Math.round(6000 / r) / 100 : null);
+
+let me = null, ops = [], users = [], filter = 'الكل', person = 'all', edit = null, F = {}, view = 'ops', uEdit = null, uRole = 'supervisor';
+
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2600); };
+const isAdmin = () => me?.role === 'admin';
+const canTouch = o => isAdmin() || o.user_id === me?.id;
+
+async function api(path, opts = {}) {
+  const r = await fetch('api/' + path, {
+    method: opts.method || 'GET', credentials: 'same-origin',
+    headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  let data = {};
+  try { data = await r.json(); } catch {}
+  if (r.status === 401 && path !== 'login' && path !== 'me/password') { showLogin(); throw new Error(data.error || 'لازم تسجّل دخول'); }
+  if (!r.ok) throw new Error(data.error || 'صار خطأ');
+  return data;
+}
+
+// ── الدخول ──
+function showLogin() {
+  me = null;
+  $('vApp').classList.add('hidden'); $('vLogin').classList.remove('hidden');
+  for (const o of document.querySelectorAll('.over')) o.classList.remove('on');
+  setTimeout(() => $('lu').focus(), 50);
+}
+async function enterApp(user) {
+  me = user;
+  $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
+  $('who').textContent = me.full_name + ' · ' + (isAdmin() ? 'مدير النظام' : 'مشرف');
+  for (const e of document.querySelectorAll('.adm')) e.classList.toggle('hidden', !isAdmin());
+  setView('ops');
+  await loadOps();
+}
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('loginMsg').textContent = ''; $('loginBtn').disabled = true;
+  try { const d = await api('login', { method: 'POST', body: { username: $('lu').value, password: $('lp').value } }); $('lp').value = ''; await enterApp(d.user); }
+  catch (err) { $('loginMsg').textContent = err.message; }
+  $('loginBtn').disabled = false;
+});
+
+// ── التنقل ──
+function setView(v) {
+  view = v;
+  for (const b of $('nav').querySelectorAll('[data-v=ops],[data-v=users]')) b.setAttribute('aria-current', b.dataset.v === v);
+  $('secOps').classList.toggle('hidden', v !== 'ops');
+  $('secUsers').classList.toggle('hidden', v !== 'users');
+  $('opsBtns').classList.toggle('hidden', v !== 'ops');
+  $('addFab').classList.toggle('hidden', v !== 'ops');
+}
+$('nav').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const v = b.dataset.v;
+  if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
+  if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
+  setView(v);
+  if (v === 'users') loadUsers(); else loadOps();
+});
+
+// ── العمليات ──
+async function loadOps() {
+  try { ops = (await api('operations')).operations; render(); }
+  catch (err) { if (me) $('list').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+
+for (const box of document.querySelectorAll('.chips[data-f]')) {
+  const k = box.dataset.f;
+  box.innerHTML = OPT[k].map(v => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join('');
+  box.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; F[k] = F[k] === b.dataset.v ? '' : b.dataset.v; syncForm(); });
+}
+function syncForm() {
+  for (const box of document.querySelectorAll('.chips[data-f]')) for (const b of box.children) b.setAttribute('aria-pressed', F[box.dataset.f] === b.dataset.v);
+  $('bag').style.display = F.unit === 'كيس' ? 'block' : 'none';
+  const u = F.unit || 'قطعة';
+  for (const s of document.querySelectorAll('.u')) s.textContent = u;
+  const r = parseFloat($('rate').value), p = pts(r);
+  $('res').innerHTML = p ? `كل ${esc(u)} = <strong>${p}</strong> نقطة · الهدف اليومي ${Math.round(r * 8)} ${esc(u)}` : 'عبّي الإنتاج بالساعة عشان تطلع النقاط';
+}
+$('rate').addEventListener('input', syncForm);
+for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('click', () => {
+  const i = $(b.dataset.st), min = b.dataset.st === 'workers' ? 1 : 0;
+  i.value = Math.max(min, (parseFloat(i.value) || 0) + +b.dataset.d); syncForm();
+});
+
+function openForm(op) {
+  edit = op ? op.id : null;
+  F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: op?.size || '', mode: op?.mode || '', src: op?.src || '' };
+  $('name').value = op?.name || ''; $('product').value = op?.product || ''; $('notes').value = op?.notes || '';
+  $('rate').value = op?.rate || 0; $('workers').value = op?.workers || 1;
+  $('ftitle').textContent = op ? 'تعديل العملية' : 'عملية جديدة';
+  $('delBtn').hidden = !op;
+  for (const f of document.querySelectorAll('.f.bad')) f.classList.remove('bad');
+  syncForm(); $('over').classList.add('on'); $('over').scrollTop = 0;
+}
+const closeForm = () => $('over').classList.remove('on');
+$('addTop').onclick = $('addFab').onclick = () => openForm();
+$('cancel').onclick = closeForm;
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const rate = parseFloat($('rate').value) || 0, name = $('name').value.trim();
+  const bad = { dept: !F.dept, name: !name, unit: !F.unit, rate: !(rate > 0) };
+  let first = null;
+  for (const f of document.querySelectorAll('#form .f[data-k]')) { const b = bad[f.dataset.k]; f.classList.toggle('bad', b); if (b && !first) first = f; }
+  if (first) return first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const body = { ...F, name, product: $('product').value, rate, workers: parseInt($('workers').value) || 1, notes: $('notes').value };
+  $('saveBtn').disabled = true;
+  try {
+    await api(edit ? 'operations/' + edit : 'operations', { method: edit ? 'PUT' : 'POST', body });
+    closeForm(); toast('انحفظت ✓'); await loadOps();
+  } catch (err) { toast(err.message); }
+  $('saveBtn').disabled = false;
+});
+
+$('delBtn').onclick = () => { const o = ops.find(x => x.id === edit); $('confTxt').textContent = `رح تنحذف «${o?.name || ''}» من القائمة.`; $('conf').classList.add('on'); };
+$('noDel').onclick = () => $('conf').classList.remove('on');
+$('yesDel').onclick = async () => {
+  try { await api('operations/' + edit, { method: 'DELETE' }); toast('انحذفت'); closeForm(); await loadOps(); }
+  catch (err) { toast(err.message); }
+  $('conf').classList.remove('on');
+};
+
+function render() {
+  const pool = ops.filter(o => person === 'all' || o.user_id === +person);
+  const counts = { 'الكل': pool.length }; for (const d of DEPTS) counts[d] = pool.filter(o => o.dept === d).length;
+  $('tabs').innerHTML = ['الكل', ...DEPTS].map(t => `<button class="tab" data-t="${esc(t)}" aria-pressed="${t === filter}">${esc(t)}<b>${counts[t]}</b></button>`).join('');
+  const ppl = [...new Map(ops.map(o => [o.user_id, o.by_name])).entries()];
+  $('people').classList.toggle('hidden', !(isAdmin() && ppl.length > 1));
+  $('people').innerHTML = `<button class="tab" data-p="all" aria-pressed="${person === 'all'}">كل المشرفين<b>${ops.length}</b></button>` +
+    ppl.map(([id, n]) => `<button class="tab" data-p="${id}" aria-pressed="${person === String(id)}">${esc(n)}<b>${ops.filter(o => o.user_id === id).length}</b></button>`).join('');
+  $('sub').textContent = `${ops.length} عملية مسجّلة · الهدف اليومي 480 نقطة (8 ساعات صافي)`;
+  const list = pool.filter(o => filter === 'الكل' || o.dept === filter);
+  if (!list.length) { $('list').innerHTML = `<div class="empty">لسا ما في عمليات${filter !== 'الكل' ? ' بهاد القسم' : ''}.<br>اضغط «+ إضافة عملية» وابدأ.</div>`; return; }
+  $('list').innerHTML = list.map(o => {
+    const tags = [o.product, o.size, o.mode, o.reinf, o.handle, o.bottom].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('');
+    const p = pts(o.rate), mine = o.user_id === me.id;
+    return `<button class="card" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}</div><h3>${esc(o.name)}</h3></div>
+      ${tags ? `<div class="tags">${tags}</div>` : ''}
+      <div class="pts"><strong>${p ?? '—'}</strong><span>نقطة لكل ${esc(o.unit)}</span></div>
+      <div class="meta"><span>${esc(o.rate)} ${esc(o.unit)} بالساعة</span><span>${esc(o.workers)} عامل</span>${o.src ? `<span class="${o.src === 'قياس فعلي' ? '' : 'est'}">${esc(o.src)}</span>` : ''}</div>
+      <div class="by">${mine ? 'أضفتها إنت' : 'أضافها: ' + esc(o.by_name)}${canTouch(o) ? '' : ' · <span class="lock">للعرض فقط</span>'}</div></button>`;
+  }).join('');
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) { filter = b.dataset.t; render(); } });
+$('people').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) { person = b.dataset.p; render(); } });
+$('list').addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const o = ops.find(x => x.id === +c.dataset.id); if (!o) return;
+  if (!canTouch(o)) return toast('بس المدير أو صاحب العملية بيقدر يعدّلها');
+  openForm(o);
+});
+
+// ── المستخدمين (للمدير) ──
+async function loadUsers() {
+  try { users = (await api('users')).users; renderUsers(); }
+  catch (err) { $('ulist').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+function renderUsers() {
+  $('ulist').innerHTML = users.map(u => `<div class="ucard"><div>
+      <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${u.role === 'admin' ? 'مدير' : 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
+      <div class="meta"><span dir="ltr">${esc(u.username)}</span><span>${u.ops_count} عملية</span></div></div>
+    <div class="ubtns"><button data-a="edit" data-id="${u.id}">تعديل</button>${u.id === me.id ? '' : `<button data-a="toggle" data-id="${u.id}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></div>`).join('');
+}
+function setRole(r) { uRole = r; for (const b of $('uRole').children) b.setAttribute('aria-pressed', b.dataset.r === r); }
+$('uRole').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) setRole(b.dataset.r); });
+function openUser(u) {
+  uEdit = u ? u.id : null;
+  $('uTitle').textContent = u ? 'تعديل ' + u.full_name : 'مستخدم جديد';
+  $('uName').value = u?.full_name || ''; $('uUser').value = u?.username || ''; $('uPass').value = '';
+  $('uUserF').classList.toggle('hidden', !!u);
+  $('uPassL').textContent = u ? 'كلمة سر جديدة (اتركها فاضية إذا ما بدك تغيّرها)' : 'كلمة السر';
+  $('uRole').parentElement.classList.toggle('hidden', !!u && u.id === me.id);
+  setRole(u?.role || 'supervisor'); $('uMsg').textContent = '';
+  $('uOver').classList.add('on');
+}
+$('addUser').onclick = () => openUser();
+$('uCancel').onclick = () => $('uOver').classList.remove('on');
+$('ulist').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const u = users.find(x => x.id === +b.dataset.id); if (!u) return;
+  if (b.dataset.a === 'edit') return openUser(u);
+  try { await api('users/' + u.id, { method: 'PUT', body: { active: !u.active } }); toast(u.active ? 'انوقف الحساب' : 'انفعّل الحساب'); loadUsers(); }
+  catch (err) { toast(err.message); }
+});
+$('uForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('uMsg').textContent = '';
+  const body = { full_name: $('uName').value, role: uRole };
+  if ($('uPass').value) body.password = $('uPass').value;
+  if (!uEdit) { body.username = $('uUser').value; body.password = $('uPass').value; }
+  if (uEdit === me.id) delete body.role;
+  try {
+    await api(uEdit ? 'users/' + uEdit : 'users', { method: uEdit ? 'PUT' : 'POST', body });
+    $('uOver').classList.remove('on'); toast('انحفظ ✓');
+    if (uEdit === me.id) { me.full_name = body.full_name.trim(); $('who').textContent = me.full_name + ' · مدير النظام'; }
+    loadUsers();
+  } catch (err) { $('uMsg').textContent = err.message; }
+});
+
+// ── كلمة السر ──
+$('pCancel').onclick = () => $('pOver').classList.remove('on');
+$('pForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('pMsg').textContent = '';
+  try { await api('me/password', { method: 'POST', body: { current: $('pCur').value, next: $('pNew').value } }); $('pOver').classList.remove('on'); toast('تغيّرت كلمة السر ✓'); }
+  catch (err) { $('pMsg').textContent = err.message; }
+});
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('conf').classList.remove('on'); for (const o of document.querySelectorAll('.over')) o.classList.remove('on'); } });
+
+api('me').then(d => enterApp(d.user)).catch(() => showLogin());
+}
