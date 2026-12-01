@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS operations (
   bottom     VARCHAR(30)  NOT NULL DEFAULT '',
   size       VARCHAR(30)  NOT NULL DEFAULT '',
   mode       VARCHAR(30)  NOT NULL DEFAULT '',
-  rate       DECIMAL(10,2) NOT NULL,
+  team_output DECIMAL(10,2) NOT NULL DEFAULT 0, -- إنتاج كل العمال بالساعة (المدخل بيكتبه)
+  rate       DECIMAL(10,2) NOT NULL,            -- إنتاج العامل الواحد بالساعة = team_output ÷ workers (النظام بيحسبه)
   workers    INT          NOT NULL DEFAULT 1,
   src        VARCHAR(30)  NOT NULL DEFAULT '',
   notes      TEXT,

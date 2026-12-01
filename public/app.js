@@ -2,15 +2,17 @@
 const DEPTS = ['تجليد ذكور', 'تجليد إناث', 'تجاري'];
 const OPT = {
   dept: DEPTS, unit: ['علبة', 'كيس'], reinf: ['مع تقوية', 'بدون تقوية'], handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
-  bottom: ['عادي', 'قالب'], size: ['صغير', 'وسط', 'كبير', 'كل المقاسات'], mode: ['يدوي', 'ماكينة', 'يدوي + ماكينة'], src: ['قياس فعلي', 'تقدير / خبرة'],
+  bottom: ['عادي', 'قالب'], size: ['صغير جداً', 'صغير', 'وسط', 'كبير', 'كبير جداً'], mode: ['يدوي', 'ماكينة', 'يدوي + ماكينة'],
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pts = r => (r > 0 ? Math.round(6000 / r) / 100 : null);
+// النقاط للوحدة = 60 دقيقة ÷ إنتاج العامل الواحد بالساعة = 60 × عدد العمال ÷ إنتاج الكل
+const pts = (team, workers) => (team > 0 && workers > 0 ? Math.round((6000 * workers) / team) / 100 : null);
+const teamOf = o => +o.team_output || Math.round(o.rate * o.workers * 100) / 100;
 
 let q = '', me = null, ops = [], users = [], filter = 'الكل', person = 'all', edit = null, F = {}, view = 'ops', uEdit = null, uRole = 'supervisor';
 
-const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2600); };
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'none'; void e.offsetWidth; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2600); };
 const isAdmin = () => me?.role === 'admin';
 const canTouch = o => isAdmin() || o.user_id === me?.id;
 
@@ -84,20 +86,23 @@ function syncForm() {
   $('bag').style.display = F.unit === 'كيس' ? 'block' : 'none';
   const u = F.unit || 'قطعة';
   for (const s of document.querySelectorAll('.u')) s.textContent = u;
-  const r = parseFloat($('rate').value), p = pts(r);
-  $('res').innerHTML = p ? `كل ${esc(u)} = <strong>${p}</strong> نقطة · الهدف اليومي ${Math.round(r * 8)} ${esc(u)}` : 'عبّي الإنتاج بالساعة عشان تطلع النقاط';
+  const t = parseFloat($('team').value), w = parseInt($('workers').value);
+  const r = t > 0 && w > 0 ? Math.round((t / w) * 100) / 100 : 0, p = pts(t, w);
+  const html = p ? `العامل الواحد = <strong>${r}</strong> ${esc(u)} بالساعة · كل ${esc(u)} = <strong>${p}</strong> نقطة` : 'عبّي عدد العمال وإنتاجهم بالساعة';
+  if ($('res').innerHTML !== html) $('res').innerHTML = html;
 }
-$('rate').addEventListener('input', syncForm);
+$('team').addEventListener('input', syncForm); $('workers').addEventListener('input', syncForm);
 for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('click', () => {
-  const i = $(b.dataset.st), min = b.dataset.st === 'workers' ? 1 : 0;
+  const i = $(b.dataset.st), min = 0;
   i.value = Math.max(min, (parseFloat(i.value) || 0) + +b.dataset.d); syncForm();
 });
 
 function openForm(op) {
   edit = op ? op.id : null;
-  F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: op?.size || '', mode: op?.mode || '', src: op?.src || '' };
+  F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: OPT.size.includes(op?.size) ? op.size : '', mode: op?.mode || '' };
   $('wo').value = op?.work_order || ''; $('name').value = op?.name || ''; $('product').value = op?.product || ''; $('notes').value = op?.notes || '';
-  $('rate').value = op?.rate || 0; $('workers').value = op?.workers || 1;
+  $('team').value = op ? teamOf(op) : 0; $('workers').value = op?.workers || 0;
+  $('names').innerHTML = [...new Set(ops.map(o => o.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
   $('ftitle').textContent = op ? 'تعديل العملية' : 'عملية جديدة';
   $('delBtn').hidden = !op;
   for (const f of document.querySelectorAll('.f.bad')) f.classList.remove('bad');
@@ -109,12 +114,14 @@ $('cancel').onclick = closeForm;
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
-  const rate = parseFloat($('rate').value) || 0, name = $('name').value.trim(), wo = $('wo').value.trim();
-  const bad = { wo: !wo, dept: !F.dept, name: !name, unit: !F.unit, rate: !(rate > 0) };
+  const team = parseFloat($('team').value) || 0, workers = parseInt($('workers').value) || 0;
+  const name = $('name').value.trim(), wo = $('wo').value.trim(), product = $('product').value.trim(), bag = F.unit === 'كيس';
+  const bad = { wo: !wo, product: !product, dept: !F.dept, name: !name, unit: !F.unit, reinf: bag && !F.reinf, handle: bag && !F.handle, bottom: bag && !F.bottom,
+    size: !F.size, mode: !F.mode, workers: !(workers >= 1), team: !(team > 0) };
   let first = null;
   for (const f of document.querySelectorAll('#form .f[data-k]')) { const b = bad[f.dataset.k]; f.classList.toggle('bad', b); if (b && !first) first = f; }
   if (first) return first.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  const body = { ...F, work_order: wo, name, product: $('product').value, rate, workers: parseInt($('workers').value) || 1, notes: $('notes').value };
+  const body = { ...F, work_order: wo, name, product, team_output: team, workers, notes: $('notes').value };
   $('saveBtn').disabled = true;
   try {
     await api(edit ? 'operations/' + edit : 'operations', { method: edit ? 'PUT' : 'POST', body });
@@ -136,20 +143,20 @@ function render() {
   const counts = { 'الكل': pool.length }; for (const d of DEPTS) counts[d] = pool.filter(o => o.dept === d).length;
   $('tabs').innerHTML = ['الكل', ...DEPTS].map(t => `<button class="tab" data-t="${esc(t)}" aria-pressed="${t === filter}">${esc(t)}<b>${counts[t]}</b></button>`).join('');
   const ppl = [...new Map(ops.map(o => [o.user_id, o.by_name])).entries()];
-  $('people').classList.toggle('hidden', !(isAdmin() && ppl.length > 1));
+  $('people').classList.toggle('hidden', ppl.length < 2);
   $('people').innerHTML = `<button class="tab" data-p="all" aria-pressed="${person === 'all'}">كل المشرفين<b>${ops.length}</b></button>` +
     ppl.map(([id, n]) => `<button class="tab" data-p="${id}" aria-pressed="${person === String(id)}">${esc(n)}<b>${ops.filter(o => o.user_id === id).length}</b></button>`).join('');
   $('sub').textContent = `${ops.length} عملية مسجّلة · الهدف اليومي 480 نقطة (8 ساعات صافي)`;
   const qq = q.trim().toLowerCase();
   const list = pool.filter(o => (filter === 'الكل' || o.dept === filter) && (!qq || String(o.work_order).toLowerCase().includes(qq) || o.name.toLowerCase().includes(qq)));
   if (!list.length) { $('list').innerHTML = qq ? `<div class="empty">ما في نتائج لـ «${esc(q.trim())}».</div>` : `<div class="empty">لسا ما في عمليات${filter !== 'الكل' ? ' بهاد القسم' : ''}.<br>اضغط «+ إضافة عملية» وابدأ.</div>`; return; }
-  $('list').innerHTML = list.map(o => {
+  $('list').innerHTML = list.map((o, i) => {
     const tags = [o.product, o.size, o.mode, o.reinf, o.handle, o.bottom].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('');
-    const p = pts(o.rate), mine = o.user_id === me.id;
-    return `<button class="card" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}${o.work_order ? `<span class="wo">أمر عمل ${esc(o.work_order)}</span>` : ''}</div><h3>${esc(o.name)}</h3></div>
+    const p = pts(teamOf(o), o.workers), mine = o.user_id === me.id;
+    return `<button class="card" style="--i:${Math.min(i, 12)}" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}${o.work_order ? `<span class="wo">أمر عمل ${esc(o.work_order)}</span>` : ''}</div><h3>${esc(o.name)}</h3></div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
       <div class="pts"><strong>${p ?? '—'}</strong><span>نقطة لكل ${esc(o.unit)}</span></div>
-      <div class="meta"><span>${esc(o.rate)} ${esc(o.unit)} بالساعة</span><span>${esc(o.workers)} عامل</span>${o.src ? `<span class="${o.src === 'قياس فعلي' ? '' : 'est'}">${esc(o.src)}</span>` : ''}</div>
+      <div class="meta"><span>${esc(o.workers)} عامل · ${esc(teamOf(o))} ${esc(o.unit)} بالساعة للكل</span><span>العامل الواحد: ${esc(o.rate)} ${esc(o.unit)} بالساعة</span></div>
       <div class="by">${mine ? 'أضفتها إنت' : 'أضافها: ' + esc(o.by_name)}${canTouch(o) ? '' : ' · <span class="lock">للعرض فقط</span>'}</div></button>`;
   }).join('');
 }
@@ -169,7 +176,7 @@ async function loadUsers() {
   catch (err) { $('ulist').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
 }
 function renderUsers() {
-  $('ulist').innerHTML = users.map(u => `<div class="ucard"><div>
+  $('ulist').innerHTML = users.map((u, i) => `<div class="ucard" style="--i:${i}"><div>
       <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${u.role === 'admin' ? 'مدير' : 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
       <div class="meta"><span dir="ltr">${esc(u.username)}</span><span>${u.ops_count} عملية</span></div></div>
     <div class="ubtns"><button data-a="edit" data-id="${u.id}">تعديل</button>${u.id === me.id ? '' : `<button data-a="toggle" data-id="${u.id}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></div>`).join('');

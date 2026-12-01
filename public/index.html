@@ -87,11 +87,66 @@ textarea{min-height:84px;resize:vertical}
 .box{background:var(--bg);border-radius:20px;padding:22px;width:min(420px,92vw);margin:auto}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;z-index:20;display:none}
 @media(max-width:600px){.top .btn{display:none}.fab{display:block}}
-@media(prefers-reduced-motion:no-preference){.sheet{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}}
+@media(prefers-reduced-motion:no-preference){
+.sheet{animation:up .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes up{from{transform:translateY(40px) scale(.97);opacity:0}}
+.over.on{animation:fade .25s ease-out}
+@keyframes fade{from{opacity:0}}
+/* الدخول */
+.login form{animation:pop .6s cubic-bezier(.2,.9,.3,1.15) backwards}
+@keyframes pop{from{transform:translateY(30px) scale(.94);opacity:0}}
+.login .lg img,.brand img{animation:logo 1.1s cubic-bezier(.2,.9,.3,1.1) backwards}
+@keyframes logo{0%{transform:rotate(-25deg) scale(.5);opacity:0}70%{transform:rotate(4deg) scale(1.05);opacity:1}100%{transform:none}}
+.login .f,.login .btn{animation:rise .5s ease-out backwards}
+.notice{animation:rise .6s .45s ease-out backwards}
+.login .f:nth-of-type(1){animation-delay:.15s}.login .f:nth-of-type(2){animation-delay:.25s}.login .btn{animation-delay:.35s}
+.login{background:linear-gradient(135deg,#4c7284,#3a5a69,#4c7284);background-size:300% 300%;animation:bgmove 12s ease infinite}
+@keyframes bgmove{50%{background-position:100% 100%}}
+/* الهيدر */
+header .top>*{animation:rise .6s ease-out backwards}
+header .row{animation-delay:.15s!important}
+.nav button{transition:background .2s,transform .15s}
+.nav button:hover{transform:translateY(-2px)}
+/* الكروت */
+.card{animation:rise .5s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i,0) * 55ms);transition:transform .2s,box-shadow .2s,border-color .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 14px 30px -12px #22303a40;border-color:var(--acc)}
+.card:active{transform:scale(.98)}
+.pts strong{display:inline-block;animation:num .7s cubic-bezier(.2,.9,.3,1.3) backwards;animation-delay:calc(var(--i,0) * 55ms + .15s)}
+@keyframes num{from{transform:scale(.3);opacity:0}}
+.ucard{animation:rise .45s ease-out backwards;animation-delay:calc(var(--i,0) * 50ms)}
+@keyframes rise{from{transform:translateY(18px);opacity:0}}
+/* الأزرار والخيارات */
+.btn{transition:transform .15s,box-shadow .2s,filter .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px -8px #0006}
+.btn:active{transform:scale(.96)}
+.chip,.tab{transition:transform .15s,background .2s,border-color .2s,color .2s}
+.chip:active,.tab:active{transform:scale(.93)}
+.chip[aria-pressed=true]{animation:pick .3s ease-out}
+@keyframes pick{50%{transform:scale(1.08)}}
+.step button{transition:transform .1s}.step button:active{transform:scale(.88)}
+.live .res strong{display:inline-block;animation:num .4s ease-out}
+.bag{animation:rise .35s ease-out}
+.f.bad .err{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.toast{animation:toast .35s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes toast{from{transform:translate(-50%,30px);opacity:0}}
+.fab{animation:fabin .5s .4s cubic-bezier(.2,.9,.3,1.4) backwards}
+@keyframes fabin{from{transform:scale(0)}}
+}
 
 .hidden{display:none!important}
 .login{min-height:100vh;display:grid;place-items:center;background:var(--kraft);padding:24px}
 .login form{background:var(--bg);border-radius:22px;padding:28px 22px;width:min(400px,100%);display:grid;gap:4px}
+.lwrap{width:min(400px,100%);display:grid;gap:14px}
+.login form{width:100%}
+.notice{background:var(--bg);border-radius:22px;padding:20px 22px}
+.notice h2{margin:0 0 12px;padding-bottom:10px;font-size:18px;color:light-dark(#4c7284,#9cc3d4);border-bottom:2px solid #de5e49}
+.notice dl{margin:0;display:grid;gap:10px}
+.notice dl>div{display:grid;grid-template-columns:10em 1fr;gap:10px;font-size:15px;line-height:1.6}
+.notice dt{font-weight:500;color:var(--ink)}
+.notice dd{margin:0;color:var(--soft)}
+.notice b{color:var(--acc);font-weight:500}
+@media(max-width:420px){.notice dl>div{grid-template-columns:1fr;gap:0}}
 .login .lg{background:var(--kraft);border-radius:16px;padding:18px;display:grid;place-items:center;margin-bottom:10px}
 .login .lg img{height:90px}
 .login h1{font-size:24px;color:var(--ink);text-align:center;margin:6px 0 8px}
@@ -113,13 +168,15 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 .ulist{display:grid;gap:10px}
 .secHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .secHead h2{margin:0;font-size:22px}
-.wo{display:inline-block;font-size:13px;background:var(--kraft);color:#fff;border-radius:8px;padding:1px 10px;margin-inline-start:10px;direction:ltr;vertical-align:1px}
+.hint{font-size:13px;color:var(--acc);background:var(--accBg);border-radius:10px;padding:8px 12px;margin:8px 0}
+.wo{display:inline-block;font-size:13px;background:var(--kraft);color:#fff;border-radius:8px;padding:1px 10px;margin-right:10px;direction:ltr;vertical-align:1px}
 </style>
 </head>
 <body>
 
 <!-- شاشة الدخول -->
 <section class="login hidden" id="vLogin">
+  <div class="lwrap">
   <form id="loginForm" novalidate>
     <div class="lg"><img src="logo_white.svg" alt="المصنع الوطني"></div>
     <h1>نظام عمليات التجليد</h1>
@@ -128,6 +185,17 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <button class="btn save" id="loginBtn">دخول</button>
     <div class="msg" id="loginMsg"></div>
   </form>
+  <aside class="notice" aria-labelledby="ntitle">
+    <h2 id="ntitle">تعليمات دراسة إنتاجية قسم التجليد</h2>
+    <dl>
+      <div><dt>الجهة الطالبة</dt><dd>المدير العام</dd></div>
+      <div><dt>المسؤول عن الدراسة</dt><dd><b>حمزة أبو فودة</b></dd></div>
+      <div><dt>مدة الدراسة</dt><dd><b>20 يوم عمل</b></dd></div>
+      <div><dt>طريقة التسجيل</dt><dd>تُسجَّل كل عملية <b>3 مرات على الأقل</b> من الشغل الفعلي، على أوامر عمل مختلفة.</dd></div>
+      <div><dt>ملاحظة</dt><dd>هذه الدراسة مستقلة، ولا تتعارض مع أي تقرير أو نظام معمول به حالياً في المصنع.</dd></div>
+    </dl>
+  </aside>
+  </div>
 </section>
 
 <!-- التطبيق -->
@@ -143,13 +211,13 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
       <button data-v="out">خروج</button>
     </nav>
   </div></div>
-  <div class="row" id="opsBtns"><a class="btn ghost adm" id="exp" href="api/export.csv" style="display:inline-flex;align-items:center;text-decoration:none;color:#fff">تنزيل الجدول</a><button class="btn add" id="addTop">+ إضافة عملية</button></div>
+  <div class="row" id="opsBtns"><a class="btn ghost adm" id="exp" href="api/export.xlsx" style="display:inline-flex;align-items:center;text-decoration:none;color:#fff">تنزيل الجدول</a><button class="btn add" id="addTop">+ إضافة عملية</button></div>
 </div></header>
 
 <main id="secOps">
   <input type="text" id="q" placeholder="ابحث برقم أمر العمل أو اسم العملية…" autocomplete="off" style="margin-bottom:12px">
   <div class="tabs" id="tabs" role="toolbar"></div>
-  <div class="tabs adm" id="people" role="toolbar"></div>
+  <div class="tabs" id="people" role="toolbar"></div>
   <div class="grid" id="list"><div class="empty">جاري التحميل…</div></div>
 </main>
 <button class="btn add fab" id="addFab">+ إضافة عملية</button>
@@ -164,24 +232,27 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 <div class="over" id="over"><form class="sheet" id="form" novalidate>
   <h2 id="ftitle">عملية جديدة</h2>
   <div class="f" data-k="wo"><label for="wo">رقم أمر العمل</label><input type="text" id="wo" dir="ltr" autocomplete="off" placeholder="مثلاً: 2451" style="max-width:260px;text-align:right"><div class="err">اكتب رقم أمر العمل</div></div>
+  <div class="f" data-k="product"><label for="product">المنتج / نوع الشغل</label><input type="text" id="product" placeholder="مثلاً: علبة كرتون مقوّى"><div class="hint">اكتبه حسب أمر العمل، بنفس الاسم المكتوب فيه.</div><div class="err">اكتب المنتج أو نوع الشغل</div></div>
   <div class="f" data-k="dept"><div class="lb">القسم</div><div class="chips" data-f="dept"></div><div class="err">اختار القسم</div></div>
-  <div class="f" data-k="name"><label for="name">اسم العملية</label><input type="text" id="name" placeholder="مثلاً: تلزيق سيليكون"><div class="err">اكتب اسم العملية</div></div>
-  <div class="f"><label for="product">المنتج / نوع الشغل <small>(اختياري)</small></label><input type="text" id="product" placeholder="مثلاً: علبة كرتون مقوّى"></div>
+  <div class="f" data-k="name"><label for="name">اسم العملية</label><input type="text" id="name" placeholder="مثلاً: تلزيق سيليكون" list="names">
+    <div class="hint">⚠ انتبه تكتب اسم العملية بنفس التسمية كل مرة. إذا العملية مكتوبة قبل، اختارها من القائمة اللي بتطلع وانت بتكتب.</div>
+    <datalist id="names"></datalist><div class="err">اكتب اسم العملية</div></div>
   <div class="f" data-k="unit"><div class="lb">شو بنعدّ؟</div><div class="chips" data-f="unit"></div><div class="err">اختار علبة أو كيس</div></div>
   <div class="bag" id="bag">
-    <div class="f"><div class="lb">تقوية</div><div class="chips" data-f="reinf"></div></div>
-    <div class="f"><div class="lb">نوع اليد</div><div class="chips" data-f="handle"></div></div>
-    <div class="f"><div class="lb">التكعيب</div><div class="chips" data-f="bottom"></div></div>
+    <div class="f" data-k="reinf"><div class="lb">تقوية</div><div class="chips" data-f="reinf"></div><div class="err">اختار التقوية</div></div>
+    <div class="f" data-k="handle"><div class="lb">نوع اليد</div><div class="chips" data-f="handle"></div><div class="err">اختار نوع اليد</div></div>
+    <div class="f" data-k="bottom"><div class="lb">التكعيب</div><div class="chips" data-f="bottom"></div><div class="err">اختار التكعيب</div></div>
   </div>
-  <div class="f"><div class="lb">المقاس</div><div class="chips" data-f="size"></div></div>
-  <div class="f"><div class="lb">يدوي أو ماكينة</div><div class="chips" data-f="mode"></div></div>
-  <div class="f" data-k="rate"><label for="rate">كم <span class="u">قطعة</span> بيطلّع العامل الواحد بالساعة؟</label>
-    <div class="step"><button type="button" data-st="rate" data-d="-1" aria-label="أقل">−</button><input id="rate" inputmode="decimal" value="0"><button type="button" data-st="rate" data-d="1" aria-label="أكثر">+</button></div>
+  <div class="f" data-k="size"><div class="lb">المقاس</div><div class="chips" data-f="size"></div><div class="err">اختار المقاس</div></div>
+  <div class="f" data-k="mode"><div class="lb">يدوي أو ماكينة</div><div class="chips" data-f="mode"></div><div class="err">اختار يدوي أو ماكينة</div></div>
+  <div class="f" data-k="workers"><label for="workers">كم عامل اشتغلوا على هاي العملية؟</label>
+    <div class="step"><button type="button" data-st="workers" data-d="-1" aria-label="أقل">−</button><input id="workers" inputmode="numeric" value="0"><button type="button" data-st="workers" data-d="1" aria-label="أكثر">+</button></div>
+    <div class="err">لازم عامل واحد على الأقل</div></div>
+  <div class="f" data-k="team"><label for="team">كم <span class="u">قطعة</span> طلّعوا كلهم مع بعض بساعة وحدة؟</label>
+    <div class="hint">اكتب الرقم اللي عدّيته فعلياً خلال ساعة كاملة، لكل العمال مع بعض. لا تقسم ولا تحسب، النظام بيحسب لحاله.</div>
+    <div class="step"><button type="button" data-st="team" data-d="-1" aria-label="أقل">−</button><input id="team" inputmode="decimal" value="0"><button type="button" data-st="team" data-d="1" aria-label="أكثر">+</button></div>
     <div class="err">لازم رقم أكبر من صفر</div></div>
-  <div class="f"><label for="workers">كم عامل على هاي العملية؟</label>
-    <div class="step"><button type="button" data-st="workers" data-d="-1" aria-label="أقل">−</button><input id="workers" inputmode="numeric" value="1"><button type="button" data-st="workers" data-d="1" aria-label="أكثر">+</button></div></div>
-  <div class="f"><div class="lb">الرقم هاد…</div><div class="chips" data-f="src"></div></div>
-  <div class="f"><label for="notes">ملاحظات <small>(صعوبات، شو بأثر على السرعة)</small></label><textarea id="notes"></textarea></div>
+  <div class="f"><label for="notes">ملاحظات <small>(اختياري: صعوبات، شو بأثر على السرعة)</small></label><textarea id="notes"></textarea></div>
   <div class="live">
     <div class="res" id="res"></div>
     <div class="row"><button type="button" class="btn del" id="delBtn" hidden>حذف</button><button type="button" class="btn ghost" id="cancel">إلغاء</button><button type="submit" class="btn save" id="saveBtn">حفظ</button></div>

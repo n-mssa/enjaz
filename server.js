@@ -7,6 +7,7 @@ const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
+const ExcelJS = require('exceljs');
 
 const {
   PORT = 3000, DB_HOST = 'localhost', DB_PORT = 3306, DB_USER, DB_PASS, DB_NAME = 'binding_ops',
@@ -25,9 +26,8 @@ const LISTS = {
   reinf: ['مع تقوية', 'بدون تقوية'],
   handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
   bottom: ['عادي', 'قالب'],
-  size: ['صغير', 'وسط', 'كبير', 'كل المقاسات'],
+  size: ['صغير جداً', 'صغير', 'وسط', 'كبير', 'كبير جداً'],
   mode: ['يدوي', 'ماكينة', 'يدوي + ماكينة'],
-  src: ['قياس فعلي', 'تقدير / خبرة'],
 };
 
 const pool = mysql.createPool({
@@ -58,6 +58,7 @@ async function initDb() {
     bottom VARCHAR(30) NOT NULL DEFAULT '',
     size VARCHAR(30) NOT NULL DEFAULT '',
     mode VARCHAR(30) NOT NULL DEFAULT '',
+    team_output DECIMAL(10,2) NOT NULL DEFAULT 0,
     rate DECIMAL(10,2) NOT NULL,
     workers INT NOT NULL DEFAULT 1,
     src VARCHAR(30) NOT NULL DEFAULT '',
@@ -74,6 +75,14 @@ async function initDb() {
   if (c === 0) {
     await pool.query("ALTER TABLE operations ADD COLUMN work_order VARCHAR(30) NOT NULL DEFAULT '' AFTER user_id, ADD INDEX (work_order)");
     console.log('✓ انضاف عمود رقم أمر العمل');
+  }
+  // ترقية: إنتاج كل العمال بالساعة (المدخل بيكتبه، والنظام بيقسم على عدد العمال)
+  const [[{ t }]] = await pool.query(
+    "SELECT COUNT(*) t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='operations' AND COLUMN_NAME='team_output'");
+  if (t === 0) {
+    await pool.query("ALTER TABLE operations ADD COLUMN team_output DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER mode");
+    await pool.query("UPDATE operations SET team_output = rate * workers");
+    console.log('✓ انضاف عمود إنتاج كل العمال بالساعة');
   }
 
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users WHERE role='admin'");
@@ -157,16 +166,25 @@ function cleanOp(b) {
   const op = {
     work_order: s(b.work_order, 30), dept: pick('dept'), name: s(b.name, 150), product: s(b.product, 150), unit: pick('unit'),
     reinf: '', handle: '', bottom: '', size: pick('size'), mode: pick('mode'),
-    rate: Math.round(Number(b.rate) * 100) / 100, workers: Math.trunc(Number(b.workers)) || 1,
-    src: pick('src'), notes: s(b.notes, 2000),
+    team_output: Math.round(Number(b.team_output) * 100) / 100, workers: Math.trunc(Number(b.workers)) || 0,
+    src: 'قياس فعلي', notes: s(b.notes, 2000),
   };
-  if (op.unit === 'كيس') { op.reinf = pick('reinf'); op.handle = pick('handle'); op.bottom = pick('bottom'); }
+  // إنتاجية العامل الواحد بالساعة = إنتاج الكل ÷ عدد العمال (النظام بيحسبها، مش المدخل)
+  op.rate = op.workers > 0 ? Math.round((op.team_output / op.workers) * 100) / 100 : 0;
+  const bag = op.unit === 'كيس';
+  if (bag) { op.reinf = pick('reinf'); op.handle = pick('handle'); op.bottom = pick('bottom'); }
   if (!op.work_order) return 'اكتب رقم أمر العمل';
+  if (!op.product) return 'اكتب المنتج أو نوع الشغل';
   if (!op.dept) return 'اختار القسم';
   if (!op.name) return 'اكتب اسم العملية';
   if (!op.unit) return 'اختار علبة أو كيس';
-  if (!(op.rate > 0 && op.rate <= 100000)) return 'الإنتاج بالساعة لازم يكون رقم أكبر من صفر';
-  if (op.workers < 1 || op.workers > 500) return 'عدد العمال مش منطقي';
+  if (bag && !op.reinf) return 'اختار التقوية';
+  if (bag && !op.handle) return 'اختار نوع اليد';
+  if (bag && !op.bottom) return 'اختار التكعيب';
+  if (!op.size) return 'اختار المقاس';
+  if (!op.mode) return 'اختار يدوي أو ماكينة';
+  if (op.workers < 1 || op.workers > 500) return 'اكتب عدد العمال (واحد على الأقل)';
+  if (!(op.team_output > 0 && op.team_output <= 1000000)) return 'اكتب كم طلّعوا كلهم بالساعة';
   return op;
 }
 
@@ -207,16 +225,65 @@ app.delete('/api/operations/:id', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// تنزيل CSV بينفتح على Excel (للمدير)
-app.get('/api/export.csv', auth, adminOnly, wrap(async (req, res) => {
+// تنزيل ملف Excel بنفس شكل جدول حصر العمليات (للمدير)
+app.get('/api/export.xlsx', auth, adminOnly, wrap(async (req, res) => {
   const [rows] = await pool.query(OPS_SQL + ' ORDER BY FIELD(o.dept,?,?,?), o.created_at', LISTS.dept);
-  const H = ['رقم أمر العمل', 'القسم', 'اسم العملية', 'المنتج', 'وحدة العد', 'تقوية', 'نوع اليد', 'التكعيب', 'المقاس', 'يدوي أو ماكينة',
-    'الإنتاج بالساعة', 'عدد العمال', 'مصدر الرقم', 'النقاط للوحدة', 'ملاحظات', 'أضافها', 'تاريخ الإضافة'];
-  const q = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-  const lines = rows.map(o => [o.work_order, o.dept, o.name, o.product, o.unit, o.reinf, o.handle, o.bottom, o.size, o.mode, o.rate, o.workers,
-    o.src, Math.round(6000 / o.rate) / 100, o.notes, o.by_name, new Date(o.created_at).toISOString().slice(0, 10)].map(q).join(','));
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent('عمليات-التجليد.csv') });
-  res.send('﻿' + [H.map(q).join(','), ...lines].join('\r\n'));
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'المصنع الوطني';
+  const ws = wb.addWorksheet('العمليات', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 4 }] });
+  const cols = [
+    ['رقم أمر العمل', 14], ['القسم', 14], ['اسم العملية', 26], ['المنتج / نوع الشغل', 26], ['المقاس', 12], ['يدوي أو ماكينة', 15],
+    ['وحدة العد', 11], ['تقوية (للأكياس)', 14], ['نوع اليد (للأكياس)', 14], ['التكعيب (للأكياس)', 14],
+    ['الإنتاج بالساعة (لعامل واحد)', 15], ['عدد العمال على العملية', 13], ['إنتاج كل العمال بالساعة', 15],
+    ['النقاط للوحدة (تلقائي)', 14], ['ملاحظات (صعوبات، أخطاء شائعة، شو بأثر على السرعة)', 42], ['أضافها', 16], ['تاريخ الإضافة', 13],
+  ];
+  cols.forEach(([, w], i) => (ws.getColumn(i + 1).width = w));
+  const font = { name: 'Arial', size: 11 };
+  ws.mergeCells(1, 1, 1, cols.length);
+  ws.getCell('A1').value = 'نموذج حصر عمليات قسم التجليد — المصنع الوطني';
+  ws.getCell('A1').font = { ...font, size: 14, bold: true };
+  ws.mergeCells(2, 1, 2, cols.length);
+  ws.getCell('A2').value = `تاريخ التنزيل: ${new Date().toISOString().slice(0, 10)} · عدد العمليات: ${rows.length} · النقاط للوحدة = 60 ÷ إنتاج العامل الواحد بالساعة · الهدف اليومي 480 نقطة`;
+  ws.getCell('A2').font = { ...font, size: 10, color: { argb: 'FF65767D' } };
+  const head = ws.getRow(4);
+  head.values = cols.map(c => c[0]);
+  head.height = 48;
+  head.eachCell(c => {
+    c.font = { ...font, bold: true };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F3F3' } };
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+  });
+  const border = { style: 'thin', color: { argb: 'FFDDE3E5' } };
+  rows.forEach((o, i) => {
+    const r = 5 + i;
+    const team = +o.team_output || 0, w = +o.workers || 0;
+    const row = ws.getRow(r);
+    row.values = [
+      o.work_order, o.dept, o.name, o.product, o.size, o.mode, o.unit, o.reinf, o.handle, o.bottom,
+      { formula: `IF(N(L${r})=0,"",ROUND(M${r}/L${r},2))`, result: w > 0 ? Math.round((team / w) * 100) / 100 : '' },
+      w, team,
+      { formula: `IF(N(M${r})=0,"",ROUND(60*L${r}/M${r},2))`, result: team > 0 ? Math.round((6000 * w) / team) / 100 : '' },
+      o.notes || '', o.by_name, new Date(o.created_at),
+    ];
+    row.eachCell({ includeEmpty: true }, (c, n) => {
+      if (n > cols.length) return;
+      c.font = font;
+      c.border = { top: border, bottom: border, left: border, right: border };
+      c.alignment = { vertical: 'top', horizontal: n === 1 ? 'right' : undefined, wrapText: n === 3 || n === 4 || n === 15 };
+    });
+    const pts = row.getCell(14);
+    pts.font = { ...font, bold: true };
+    pts.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
+    row.getCell(17).numFmt = 'yyyy-mm-dd';
+  });
+  ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' };
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: cols.length } };
+  res.set({
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(`عمليات-التجليد-${new Date().toISOString().slice(0, 10)}.xlsx`),
+  });
+  await wb.xlsx.write(res);
+  res.end();
 }));
 
 // ── إدارة المستخدمين (للمدير) ──
