@@ -127,6 +127,8 @@ header .row{animation-delay:.15s!important}
 .live .res strong{display:inline-block;animation:num .4s ease-out}
 .bag{animation:rise .35s ease-out}
 .f.bad .err{animation:shake .4s}
+.f.bad input{animation:glow 1.2s ease-out 2}
+@keyframes glow{50%{box-shadow:0 0 0 6px light-dark(#b3261e33,#ff8a8044)}}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .toast{animation:toast .35s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes toast{from{transform:translate(-50%,30px);opacity:0}}
@@ -135,6 +137,13 @@ header .row{animation-delay:.15s!important}
 }
 
 .hidden{display:none!important}
+::placeholder{color:var(--soft);opacity:.3;font-size:14px;font-weight:300}
+.step input::placeholder{font-size:14px}
+.f.bad>label,.f.bad>.lb{color:var(--red)}
+.f.bad input,.f.bad textarea{border-color:var(--red)!important;background:light-dark(#fdecea,#3a1f1c)!important;box-shadow:0 0 0 3px light-dark(#b3261e22,#ff8a8033)}
+.f.bad .chip{border-color:var(--red);background:light-dark(#fdecea,#3a1f1c)}
+.f.bad .err{font-weight:500}
+
 .login{min-height:100vh;display:grid;place-items:center;background:var(--kraft);padding:24px}
 .login form{background:var(--bg);border-radius:22px;padding:28px 22px;width:min(400px,100%);display:grid;gap:4px}
 .lwrap{width:min(400px,100%);display:grid;gap:14px}
@@ -231,8 +240,8 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 <!-- نموذج العملية -->
 <div class="over" id="over"><form class="sheet" id="form" novalidate>
   <h2 id="ftitle">عملية جديدة</h2>
-  <div class="f" data-k="wo"><label for="wo">رقم أمر العمل</label><input type="text" id="wo" dir="ltr" autocomplete="off" placeholder="مثلاً: 2451" style="max-width:260px;text-align:right"><div class="err">اكتب رقم أمر العمل</div></div>
-  <div class="f" data-k="product"><label for="product">نوع العمل</label><input type="text" id="product" placeholder="مثلاً: علبة كرتون مقوّى"><div class="hint">حسب أمر العمل.</div><div class="err">اكتب نوع العمل</div></div>
+  <div class="f" data-k="wo"><label for="wo">رقم أمر العمل</label><input type="text" id="wo" dir="ltr" autocomplete="off" placeholder="مثال: 2451" style="max-width:260px;text-align:right"><div class="err">اكتب رقم أمر العمل</div></div>
+  <div class="f" data-k="product"><label for="product">نوع العمل</label><input type="text" id="product" placeholder="مثال: علبة كرتون مقوّى"><div class="hint">حسب أمر العمل.</div><div class="err">اكتب نوع العمل</div></div>
   <div class="f" data-k="unit"><div class="lb">تصنيف العمل</div><div class="chips" data-f="unit"></div><div class="err">اختار تصنيف العمل</div></div>
   <div class="bag" id="bag">
     <div class="f" data-k="reinf"><div class="lb">تقوية</div><div class="chips" data-f="reinf"></div><div class="err">اختار التقوية</div></div>
@@ -240,17 +249,17 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <div class="f" data-k="bottom"><div class="lb">التكعيب</div><div class="chips" data-f="bottom"></div><div class="err">اختار التكعيب</div></div>
   </div>
   <div class="f" data-k="dept"><div class="lb">القسم</div><div class="chips" data-f="dept"></div><div class="err">اختار القسم</div></div>
-  <div class="f" data-k="name"><label for="name">اسم المرحلة</label><input type="text" id="name" placeholder="مثلاً: تلزيق سيليكون" list="names">
+  <div class="f" data-k="name"><label for="name">اسم المرحلة</label><input type="text" id="name" placeholder="مثال: تلزيق سيليكون" list="names">
     <div class="hint">⚠ يرجى كتابة نوع المرحلة بنفس التسمية كل مرة. إذا كانت المرحلة مسجّلة سابقاً، يرجى اختيارها من القائمة التي تظهر أثناء الكتابة.</div>
     <datalist id="names"></datalist><div class="err">اكتب اسم المرحلة</div></div>
   <div class="f" data-k="size"><div class="lb">المقاس</div><div class="chips" data-f="size"></div><div class="err">اختار المقاس</div></div>
   <div class="f" data-k="mode"><div class="lb">يدوي أو ماكينة</div><div class="chips" data-f="mode"></div><div class="err">اختار يدوي أو ماكينة</div></div>
   <div class="f" data-k="workers"><label for="workers">عدد العمال على هذه المرحلة</label>
-    <div class="step"><button type="button" data-st="workers" data-d="-1" aria-label="أقل">−</button><input id="workers" inputmode="numeric" placeholder="مثلاً 5"><button type="button" data-st="workers" data-d="1" aria-label="أكثر">+</button></div>
+    <div class="step"><button type="button" data-st="workers" data-d="-1" aria-label="أقل">−</button><input id="workers" inputmode="numeric" placeholder="مثال: 5"><button type="button" data-st="workers" data-d="1" aria-label="أكثر">+</button></div>
     <div class="err">لازم عامل واحد على الأقل</div></div>
   <div class="f" data-k="team"><label for="team">عدد القطع المنتجة — ساعة واحدة</label>
     <div class="hint">الرجاء كتابة الناتج الفعلي خلال ساعة كاملة، سواء فرد أو جماعة، دون تقسيم الكميات على الأفراد.</div>
-    <div class="step"><button type="button" data-st="team" data-d="-1" aria-label="أقل">−</button><input id="team" inputmode="decimal" placeholder="مثلاً 50"><button type="button" data-st="team" data-d="1" aria-label="أكثر">+</button></div>
+    <div class="step"><button type="button" data-st="team" data-d="-1" aria-label="أقل">−</button><input id="team" inputmode="decimal" placeholder="مثال: 50"><button type="button" data-st="team" data-d="1" aria-label="أكثر">+</button></div>
     <div class="err">لازم رقم أكبر من صفر</div></div>
   <div class="f"><label for="notes">ملاحظات <small>(اختياري: صعوبات، شو بأثر على السرعة)</small></label><textarea id="notes"></textarea></div>
   <div class="live">

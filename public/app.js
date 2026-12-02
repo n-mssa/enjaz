@@ -90,6 +90,9 @@ function syncForm() {
   const html = !isAdmin() ? '' : p ? `العامل الواحد = <strong>${r}</strong> ${esc(u)} بالساعة · كل ${esc(u)} = <strong>${p}</strong> نقطة` : 'عبّي عدد العمال وإنتاجهم بالساعة';
   if ($('res').innerHTML !== html) $('res').innerHTML = html;
 }
+// أول ما يعبّي الخانة الحمرا، بيروح اللون الأحمر عنها
+const unmark = e => { const f = e.target.closest('#form .f.bad'); if (f) f.classList.remove('bad'); };
+$('form').addEventListener('input', unmark); $('form').addEventListener('click', e => { if (e.target.closest('.chip,[data-st]')) unmark(e); });
 $('team').addEventListener('input', syncForm); $('workers').addEventListener('input', syncForm);
 for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('click', () => {
   const i = $(b.dataset.st), min = 0;
@@ -119,7 +122,7 @@ $('form').addEventListener('submit', async e => {
     size: !F.size, mode: !F.mode, workers: !(workers >= 1), team: !(team > 0) };
   let first = null;
   for (const f of document.querySelectorAll('#form .f[data-k]')) { const b = bad[f.dataset.k]; f.classList.toggle('bad', b); if (b && !first) first = f; }
-  if (first) return first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); const n = Object.values(bad).filter(Boolean).length; toast(n > 1 ? `في ${n} خانات ناقصة، معلّمة بالأحمر` : 'في خانة ناقصة، معلّمة بالأحمر'); return; }
   const body = { ...F, work_order: wo, name, product, team_output: team, workers, notes: $('notes').value };
   $('saveBtn').disabled = true;
   try {
