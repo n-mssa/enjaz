@@ -196,21 +196,28 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 .sbox h2{margin:0 0 12px;font-size:19px}
 .sbox.muted p{margin:0;color:var(--soft)}
 .sbox .kpis .kpi{background:var(--bg)}
-.tw{overflow-x:auto}
+.tw{overflow:auto;max-height:72vh;overscroll-behavior-x:contain;border-radius:10px}
+#secStats{max-width:1440px}
+.st thead th{white-space:normal;line-height:1.3;z-index:2}
+.st tbody th{position:sticky;inset-inline-start:0;background:var(--card);z-index:1}
+.st thead th:first-child{inset-inline-start:0;z-index:3}
+.grow:hover>th,.grow.on>th{background:var(--chip)}
+.det>td .st tbody th,.st.inner thead th{position:static}
 .st{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .st th,.st td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap;vertical-align:middle}
 .st thead th{font-size:12px;font-weight:400;color:var(--soft);position:sticky;top:0;background:var(--card)}
-.st tbody th{font-weight:500;white-space:normal;min-width:12em}
+.st tbody th{font-weight:500;white-space:normal;min-width:10em;max-width:16em}
 .st tbody th small{display:block;font-weight:300;color:var(--soft);font-size:12px}
 .st td b{color:var(--acc)}
 .grow{cursor:pointer}
 .grow:hover,.grow.on{background:var(--chip)}
 .det>td{background:var(--bg);padding:10px}
+.dw{position:sticky;inset-inline-start:10px;max-inline-size:var(--tw,100%);overflow-x:auto}
 .st.inner{font-size:13px}.st.inner thead th{background:var(--bg)}
 .hbar{display:inline-block;inline-size:60px;block-size:8px;background:var(--chip);border-radius:4px;vertical-align:middle;margin-inline-start:6px;overflow:hidden}
 .hbar i{display:block;block-size:100%;background:var(--kraft);border-radius:4px}
-.rngh{min-width:160px}
-.rng{position:relative;display:block;inline-size:100%;min-inline-size:150px;block-size:14px;background:var(--chip);border-radius:4px}
+.rngh{min-width:110px}
+.rng{position:relative;display:block;inline-size:100%;min-inline-size:100px;block-size:14px;background:var(--chip);border-radius:4px}
 .rng .rl{position:absolute;top:4px;block-size:6px;background:light-dark(#9cb6c2,#4c7284);border-radius:3px;min-inline-size:2px}
 .rng b{position:absolute;top:1px;inline-size:12px;block-size:12px;margin-inline-start:-6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--card)}
 .warn{color:var(--red);font-weight:500}

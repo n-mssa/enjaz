@@ -158,16 +158,18 @@ function draw() {
     </tbody></table></div></section>`;
 
   $('stBody').innerHTML = list.length || S.logOn ? h : '<div class="empty">ما في بيانات بهاي الفترة.</div>';
+  // تفاصيل المرحلة بتنعرض بعرض الشاشة الظاهر، بشريط تمرير خاص فيها، عشان ما توسّع الجدول الكبير
+  const tw = $('stTbl')?.parentElement; if (tw) tw.style.setProperty('--tw', tw.clientWidth - 24 + 'px');
   const qi = $('stQ'); if (qi && S.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); S.focusQ = false; }
 }
 
 function detail(g) {
   const items = [...g.items].sort((a, b) => a.ppu - b.ppu);
-  return `<table class="st inner"><thead><tr><th>التاريخ</th><th>أمر العمل</th><th>المنتج</th><th>القسم</th><th>المقاس</th><th>يدوي/ماكينة</th><th>العمال</th><th>الكل بالساعة</th><th>العامل بالساعة</th><th>نقاط للوحدة</th><th>عن المتوسط</th><th>أضافها</th></tr></thead><tbody>
-    ${items.map((o, i) => { const d = (o.ppu - g.avg) / g.avg; return `<tr><td dir="ltr">${esc(o.op_date)}</td><td dir="ltr">${esc(o.work_order)}</td><td>${esc(o.product)}</td><td>${esc(o.dept)}</td><td>${esc(o.size)}</td><td>${esc(o.mode)}</td>
+  return `<div class="dw"><table class="st inner"><thead><tr><th>التاريخ</th><th>أمر العمل</th><th>المنتج</th><th>المقاس</th><th>يدوي/ماكينة</th><th>العمال</th><th>الكل بالساعة</th><th>العامل بالساعة</th><th>نقاط للوحدة</th><th>عن المتوسط</th><th>أضافها</th></tr></thead><tbody>
+    ${items.map((o, i) => { const d = (o.ppu - g.avg) / g.avg; return `<tr><td dir="ltr">${esc(o.op_date)}</td><td dir="ltr">${esc(o.work_order)}</td><td>${esc(o.product)}</td><td>${esc(o.size)}</td><td>${esc(o.mode)}</td>
       <td>${o.workers}</td><td>${r2(o.team)}</td><td>${r2(o.perWorker)}</td><td><b>${r2(o.ppu)}</b>${g.n > 1 && i === 0 ? ' <small class="tagg">الأسرع</small>' : ''}${g.n > 1 && i === items.length - 1 ? ' <small class="tagw">الأبطأ</small>' : ''}</td>
       <td dir="ltr">${g.n > 1 ? (d > 0 ? '+' : '') + Math.round(d * 100) + '%' : '—'}</td><td>${esc(o.by_name)}</td></tr>`; }).join('')}
-  </tbody></table>`;
+  </tbody></table></div>`;
 }
 
 // ── سجل الإنتاج اليومي (بيظهر بس لما السيرفر يكون فيه الجدول الجديد) ──
