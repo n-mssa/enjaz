@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS operations (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   user_id    INT          NOT NULL,
   work_order VARCHAR(30)  NOT NULL DEFAULT '',
+  op_date    DATE         NULL,                 -- تاريخ العملية (القديمة فاضية = تاريخ الإضافة)
   dept       VARCHAR(30)  NOT NULL,
   name       VARCHAR(150) NOT NULL,
   product    VARCHAR(150) NOT NULL DEFAULT '',
@@ -38,4 +39,24 @@ CREATE TABLE IF NOT EXISTS operations (
   INDEX (dept),
   INDEX (work_order),
   CONSTRAINT fk_ops_user FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- جديد: سجل الإنتاج اليومي (السيرفر بيعمله لحاله، وما بيلمس الجداول الموجودة)
+CREATE TABLE IF NOT EXISTS production_log (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT           NOT NULL,              -- مين سجّله
+  op_id      INT           NULL,                  -- المرحلة من جدول operations (بدون ربط إجباري، عشان حذف العمليات يضل شغّال)
+  work_date  DATE          NOT NULL,
+  dept       VARCHAR(30)   NOT NULL,              -- نسخة من بيانات المرحلة وقت التسجيل
+  work_order VARCHAR(30)   NOT NULL DEFAULT '',
+  name       VARCHAR(150)  NOT NULL,
+  unit       VARCHAR(20)   NOT NULL DEFAULT '',
+  qty        DECIMAL(12,2) NOT NULL,              -- الكمية اللي انعملت
+  workers    INT           NOT NULL,
+  hours      DECIMAL(5,2)  NOT NULL,              -- الساعات اللي اشتغلوها على المرحلة
+  ppu        DECIMAL(10,4) NOT NULL,              -- نقاط الوحدة وقت التسجيل
+  notes      TEXT,
+  created_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX (work_date), INDEX (dept), INDEX (op_id), INDEX (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

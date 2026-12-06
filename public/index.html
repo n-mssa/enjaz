@@ -179,6 +179,46 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 .secHead h2{margin:0;font-size:22px}
 .hint{font-size:13px;color:var(--acc);background:var(--accBg);border-radius:10px;padding:8px 12px;margin:8px 0}
 .wo{display:inline-block;font-size:13px;background:var(--kraft);color:#fff;border-radius:8px;padding:1px 10px;margin-right:10px;direction:ltr;vertical-align:1px}
+
+/* ── سجل الإنتاج والتحليلات ── */
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+.inp,input[type=date],input[type=number]{width:100%;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font-size:17px;min-height:52px}
+.picks{display:grid;gap:6px;margin-top:8px;max-height:260px;overflow-y:auto}
+.picks button{text-align:start;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;font-size:15px}
+.picks button small{color:var(--soft)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:10px;margin:6px 0 18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:2px}
+.kpi span{font-size:13px;color:var(--soft)}
+.kpi strong{font-size:28px;line-height:1.2;color:var(--ink)}
+.kpi strong small{font-size:14px;font-weight:300;color:var(--soft)}
+.kpi>small{font-size:12px;color:var(--soft)}
+.sbox{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:16px}
+.sbox h2{margin:0 0 12px;font-size:19px}
+.sbox.muted p{margin:0;color:var(--soft)}
+.sbox .kpis .kpi{background:var(--bg)}
+.tw{overflow-x:auto}
+.st{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.st th,.st td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap;vertical-align:middle}
+.st thead th{font-size:12px;font-weight:400;color:var(--soft);position:sticky;top:0;background:var(--card)}
+.st tbody th{font-weight:500;white-space:normal;min-width:12em}
+.st tbody th small{display:block;font-weight:300;color:var(--soft);font-size:12px}
+.st td b{color:var(--acc)}
+.grow{cursor:pointer}
+.grow:hover,.grow.on{background:var(--chip)}
+.det>td{background:var(--bg);padding:10px}
+.st.inner{font-size:13px}.st.inner thead th{background:var(--bg)}
+.hbar{display:inline-block;inline-size:60px;block-size:8px;background:var(--chip);border-radius:4px;vertical-align:middle;margin-inline-start:6px;overflow:hidden}
+.hbar i{display:block;block-size:100%;background:var(--kraft);border-radius:4px}
+.rngh{min-width:160px}
+.rng{position:relative;display:block;inline-size:100%;min-inline-size:150px;block-size:14px;background:var(--chip);border-radius:4px}
+.rng .rl{position:absolute;top:4px;block-size:6px;background:light-dark(#9cb6c2,#4c7284);border-radius:3px;min-inline-size:2px}
+.rng b{position:absolute;top:1px;inline-size:12px;block-size:12px;margin-inline-start:-6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--card)}
+.warn{color:var(--red);font-weight:500}
+.tagg,.tagw{font-size:11px;border-radius:6px;padding:0 6px}
+.tagg{background:light-dark(#e3f1e6,#1f3325);color:light-dark(#22693a,#8fd3a2)}
+.tagw{background:var(--accBg);color:var(--acc)}
+.stbar{align-items:center;margin-bottom:8px}.stbar input{flex:1 1 260px}.stbar .tabs{margin:0}
+.plist{display:grid;gap:10px}
 </style>
 </head>
 <body>
@@ -215,6 +255,8 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <div class="who" id="who"></div>
     <nav class="nav" id="nav">
       <button data-v="ops" aria-current="true">العمليات</button>
+      <button data-v="prod">سجل الإنتاج</button>
+      <button data-v="stats" class="adm">التحليلات</button>
       <button data-v="users" class="adm">المستخدمين</button>
       <button data-v="pw">تغيير كلمة السر</button>
       <button data-v="out">خروج</button>
@@ -231,6 +273,25 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 </main>
 <button class="btn add fab" id="addFab">+ إضافة عملية</button>
 
+<main id="secProd" class="hidden">
+  <div class="secHead"><h2>سجل الإنتاج اليومي</h2><button class="btn add" id="addProd">+ تسجيل إنتاج</button></div>
+  <p class="note">سجّل كل يوم كم وحدة انعملت بكل مرحلة، وكم عامل وكم ساعة اشتغلوا عليها. المشرف بيشوف تسجيلاته هو بس، والحسابات والنسب بتظهر للمدير بس.</p>
+  <div class="tabs" id="pRange" role="toolbar">
+    <button class="tab" data-r="7" aria-pressed="false">آخر 7 أيام</button><button class="tab" data-r="30" aria-pressed="true">آخر 30 يوم</button><button class="tab" data-r="365" aria-pressed="false">آخر سنة</button>
+  </div>
+  <div id="plist"><div class="empty">جاري التحميل…</div></div>
+</main>
+
+<main id="secStats" class="hidden">
+  <div class="secHead"><h2>التحليلات</h2></div>
+  <div class="tabs" id="stDept" role="toolbar"></div>
+  <div class="tabs" id="stRange" role="toolbar">
+    <button class="tab" data-r="all" aria-pressed="true">كل الفترة</button><button class="tab" data-r="7" aria-pressed="false">آخر 7 أيام</button>
+    <button class="tab" data-r="30" aria-pressed="false">آخر 30 يوم</button><button class="tab" data-r="90" aria-pressed="false">آخر 3 شهور</button>
+  </div>
+  <div id="stBody"></div>
+</main>
+
 <main id="secUsers" class="hidden">
   <div class="secHead"><h2>المستخدمين</h2><button class="btn add" id="addUser">+ مستخدم جديد</button></div>
   <div class="ulist" id="ulist"></div>
@@ -241,6 +302,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 <div class="over" id="over"><form class="sheet" id="form" novalidate>
   <h2 id="ftitle">عملية جديدة</h2>
   <div class="f" data-k="wo"><label for="wo">رقم أمر العمل</label><input type="text" id="wo" dir="ltr" autocomplete="off" placeholder="مثال: 2451" style="max-width:260px;text-align:right"><div class="err">اكتب رقم أمر العمل</div></div>
+  <div class="f" data-k="date"><label for="opDate">التاريخ</label><input type="date" id="opDate" class="inp" style="max-width:260px"><div class="err">اختار التاريخ</div></div>
   <div class="f" data-k="product"><label for="product">نوع العمل</label><input type="text" id="product" placeholder="مثال: علبة كرتون مقوّى"><div class="hint">حسب أمر العمل.</div><div class="err">اكتب نوع العمل</div></div>
   <div class="f" data-k="unit"><div class="lb">تصنيف العمل</div><div class="chips" data-f="unit"></div><div class="err">اختار تصنيف العمل</div></div>
   <div class="bag" id="bag">
@@ -295,6 +357,23 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
   <div class="row"><button class="btn del" id="yesDel">أيوه احذفها</button><button class="btn ghost" id="noDel">لا، ارجع</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<!-- نموذج تسجيل الإنتاج -->
+<div class="over" id="prOver"><form class="sheet" id="prForm" novalidate>
+  <h2 id="prTitle">تسجيل إنتاج</h2>
+  <div class="f"><label for="prFind">المرحلة <small>(ابحث برقم أمر العمل أو اسم المرحلة)</small></label>
+    <input type="text" id="prFind" autocomplete="off" placeholder="مثلاً 13167 أو تجليد قاعدة">
+    <div class="picks" id="prPicks"></div><div class="hint" id="prSel" hidden></div></div>
+  <div class="f"><label for="prDate">التاريخ</label><input type="date" id="prDate" class="inp"></div>
+  <div class="f"><label for="prQty">الكمية اللي انعملت</label><input type="number" id="prQty" class="inp" min="0" step="any" inputmode="decimal"></div>
+  <div class="f"><label for="prWorkers">عدد العمال</label><input type="number" id="prWorkers" class="inp" min="1" step="1" inputmode="numeric"></div>
+  <div class="f"><label for="prHours">عدد الساعات اللي اشتغلوها على هاي المرحلة</label><input type="number" id="prHours" class="inp" min="0" max="24" step="0.25" inputmode="decimal"></div>
+  <div class="f"><label for="prNotes">ملاحظات <small>(اختياري)</small></label><textarea id="prNotes"></textarea></div>
+  <div class="live"><span class="res" id="prRes"></span><div class="row">
+    <button type="button" class="btn del" id="prDel" hidden>حذف</button><button type="button" class="btn ghost" id="prCancel">إلغاء</button><button class="btn save" id="prSave">حفظ</button></div></div>
+</form></div>
+
 <script src="app.js"></script>
+<script src="production.js"></script>
+<script src="stats.js"></script>
 </body>
 </html>

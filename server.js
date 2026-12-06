@@ -49,6 +49,7 @@ async function initDb() {
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     work_order VARCHAR(30) NOT NULL DEFAULT '',
+    op_date DATE NULL,
     dept VARCHAR(30) NOT NULL,
     name VARCHAR(150) NOT NULL,
     product VARCHAR(150) NOT NULL DEFAULT '',
@@ -84,6 +85,37 @@ async function initDb() {
     await pool.query("UPDATE operations SET team_output = rate * workers");
     console.log('✓ انضاف عمود إنتاج كل العمال بالساعة');
   }
+
+  // ترقية: تاريخ العملية (المدخل بيختاره). العمليات القديمة بتضل فاضية بهاد العمود،
+  // وبتنقرأ بتاريخ إضافتها (COALESCE) — يعني ما بنعدّل ولا سطر موجود.
+  const [[{ dc }]] = await pool.query(
+    "SELECT COUNT(*) dc FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='operations' AND COLUMN_NAME='op_date'");
+  if (dc === 0) {
+    await pool.query("ALTER TABLE operations ADD COLUMN op_date DATE NULL AFTER work_order");
+    console.log('✓ انضاف عمود تاريخ العملية');
+  }
+
+  // جديد: سجل الإنتاج اليومي — جدول جديد بس، ما بيلمس أي جدول موجود
+  // بيحفظ نسخة من بيانات المرحلة (القسم، أمر العمل، الاسم، النقاط) وقت التسجيل،
+  // عشان لو انعدّلت أو انحذفت العملية بعدين، الإنتاج القديم بيضل محسوب صح.
+  await pool.query(`CREATE TABLE IF NOT EXISTS production_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    op_id INT NULL,
+    work_date DATE NOT NULL,
+    dept VARCHAR(30) NOT NULL,
+    work_order VARCHAR(30) NOT NULL DEFAULT '',
+    name VARCHAR(150) NOT NULL,
+    unit VARCHAR(20) NOT NULL DEFAULT '',
+    qty DECIMAL(12,2) NOT NULL,
+    workers INT NOT NULL,
+    hours DECIMAL(5,2) NOT NULL,
+    ppu DECIMAL(10,4) NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX (work_date), INDEX (dept), INDEX (op_id), INDEX (user_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users WHERE role='admin'");
   if (n === 0) {
@@ -160,11 +192,12 @@ app.post('/api/me/password', auth, wrap(async (req, res) => {
 }));
 
 // ── العمليات ──
+const validDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + 'T00:00:00Z'));
 function cleanOp(b) {
   const s = (v, max) => String(v ?? '').trim().slice(0, max);
   const pick = k => (LISTS[k].includes(b[k]) ? b[k] : '');
   const op = {
-    work_order: s(b.work_order, 30), dept: pick('dept'), name: s(b.name, 150), product: s(b.product, 150), unit: pick('unit'),
+    work_order: s(b.work_order, 30), op_date: String(b.op_date || ''), dept: pick('dept'), name: s(b.name, 150), product: s(b.product, 150), unit: pick('unit'),
     reinf: '', handle: '', bottom: '', size: pick('size'), mode: pick('mode'),
     team_output: Math.round(Number(b.team_output) * 100) / 100, workers: Math.trunc(Number(b.workers)) || 0,
     src: 'قياس فعلي', notes: s(b.notes, 2000),
@@ -174,6 +207,8 @@ function cleanOp(b) {
   const bag = op.unit === 'كيس';
   if (bag) { op.reinf = pick('reinf'); op.handle = pick('handle'); op.bottom = pick('bottom'); }
   if (!op.work_order) return 'اكتب رقم أمر العمل';
+  if (!validDay(op.op_date)) return 'اختار التاريخ';
+  if (Date.parse(op.op_date + 'T00:00:00Z') > Date.now() + 864e5) return 'التاريخ لسا ما إجا';
   if (!op.product) return 'اكتب نوع العمل';
   if (!op.dept) return 'اختار القسم';
   if (!op.name) return 'اكتب اسم المرحلة';
@@ -188,7 +223,8 @@ function cleanOp(b) {
   return op;
 }
 
-const OPS_SQL = `SELECT o.*, u.full_name AS by_name FROM operations o JOIN users u ON u.id=o.user_id`;
+const OPS_SQL = `SELECT o.*, DATE_FORMAT(COALESCE(o.op_date, o.created_at),'%Y-%m-%d') AS op_date, u.full_name AS by_name
+  FROM operations o JOIN users u ON u.id=o.user_id`;
 
 app.get('/api/operations', auth, wrap(async (req, res) => {
   const [rows] = await pool.query(OPS_SQL + ' ORDER BY FIELD(o.dept,?,?,?), o.created_at', LISTS.dept);
@@ -332,6 +368,77 @@ app.put('/api/users/:id', auth, adminOnly, wrap(async (req, res) => {
   if (!Object.keys(set).length) return res.json({ ok: true });
   await pool.query('UPDATE users SET ? WHERE id=?', [set, id]);
   res.json({ ok: true });
+}));
+
+// ── سجل الإنتاج اليومي (جديد) ──
+const LOG_SQL = `SELECT p.id, p.user_id, p.op_id, DATE_FORMAT(p.work_date,'%Y-%m-%d') AS work_date, p.dept, p.work_order, p.name, p.unit,
+  p.qty, p.workers, p.hours, p.ppu, p.notes, p.created_at, u.full_name AS by_name FROM production_log p JOIN users u ON u.id=p.user_id`;
+// المشرف بيشوف تسجيلاته هو بس، وبدون نقاط الوحدة — الأرقام والنسب للمدير بس
+const forUser = (u, row) => { if (u.role === 'admin') return row; const { ppu, ...rest } = row; return rest; };
+const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + 'T00:00:00Z'));
+
+async function cleanLog(b) {
+  const opId = Math.trunc(Number(b.op_id));
+  const [[op]] = await pool.query('SELECT * FROM operations WHERE id=?', [opId]);
+  if (!op) return 'اختار المرحلة';
+  const team = +op.team_output || +op.rate * +op.workers;
+  if (!(team > 0 && op.workers > 0)) return 'المرحلة هاي ما إلها إنتاجية محسوبة';
+  const work_date = String(b.work_date || '');
+  if (!isDate(work_date)) return 'اختار التاريخ';
+  if (Date.parse(work_date + 'T00:00:00Z') > Date.now() + 864e5) return 'التاريخ لسا ما إجا';
+  const qty = Math.round(Number(b.qty) * 100) / 100, workers = Math.trunc(Number(b.workers)), hours = Math.round(Number(b.hours) * 100) / 100;
+  if (!(qty > 0 && qty <= 1000000)) return 'اكتب الكمية اللي انعملت';
+  if (!(workers >= 1 && workers <= 500)) return 'اكتب عدد العمال (واحد على الأقل)';
+  if (!(hours > 0 && hours <= 24)) return 'اكتب عدد الساعات (من 0 لـ 24)';
+  return {
+    op_id: op.id, work_date, dept: op.dept, work_order: op.work_order || '', name: op.name, unit: op.unit,
+    qty, workers, hours, ppu: Math.round((60 * op.workers / team) * 10000) / 10000, notes: String(b.notes ?? '').trim().slice(0, 2000),
+  };
+}
+
+app.get('/api/production', auth, wrap(async (req, res) => {
+  const days = Math.min(Math.max(Math.trunc(+req.query.days) || 30, 1), 3660);
+  const admin = req.user.role === 'admin';
+  const [rows] = await pool.query(LOG_SQL + ' WHERE p.work_date >= CURDATE() - INTERVAL ? DAY' + (admin ? '' : ' AND p.user_id=?') +
+    ' ORDER BY p.work_date DESC, p.id DESC', admin ? [days] : [days, req.user.id]);
+  res.json({ rows: rows.map(r => forUser(req.user, r)) });
+}));
+
+app.post('/api/production', auth, wrap(async (req, res) => {
+  const row = await cleanLog(req.body);
+  if (typeof row === 'string') return fail(res, 400, row);
+  const [r] = await pool.query('INSERT INTO production_log SET ?', { ...row, user_id: req.user.id });
+  const [[out]] = await pool.query(LOG_SQL + ' WHERE p.id=?', [r.insertId]);
+  res.status(201).json({ row: forUser(req.user, out) });
+}));
+
+async function ownedLog(req, res) {
+  const [[row]] = await pool.query('SELECT * FROM production_log WHERE id=?', [+req.params.id]);
+  if (!row) { fail(res, 404, 'التسجيل مش موجود'); return null; }
+  if (req.user.role !== 'admin' && row.user_id !== req.user.id) { fail(res, 403, 'بس المدير أو صاحب التسجيل بيقدر يعدّله'); return null; }
+  return row;
+}
+
+app.put('/api/production/:id', auth, wrap(async (req, res) => {
+  if (!(await ownedLog(req, res))) return;
+  const row = await cleanLog(req.body);
+  if (typeof row === 'string') return fail(res, 400, row);
+  await pool.query('UPDATE production_log SET ? WHERE id=?', [row, +req.params.id]);
+  const [[out]] = await pool.query(LOG_SQL + ' WHERE p.id=?', [+req.params.id]);
+  res.json({ row: forUser(req.user, out) });
+}));
+
+app.delete('/api/production/:id', auth, wrap(async (req, res) => {
+  if (!(await ownedLog(req, res))) return;
+  await pool.query('DELETE FROM production_log WHERE id=?', [+req.params.id]);
+  res.json({ ok: true });
+}));
+
+// للتحليلات (للمدير، قراءة فقط)
+app.get('/api/stats/production', auth, adminOnly, wrap(async (req, res) => {
+  const [rows] = await pool.query(`SELECT DATE_FORMAT(work_date,'%Y-%m-%d') AS work_date, dept, work_order, name, unit, qty, workers, hours, ppu
+    FROM production_log ORDER BY work_date`);
+  res.json({ rows });
 }));
 
 app.use('/api', (req, res) => fail(res, 404, 'مش موجود'));

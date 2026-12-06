@@ -55,9 +55,11 @@ $('loginForm').addEventListener('submit', async e => {
 // ── التنقل ──
 function setView(v) {
   view = v;
-  for (const b of $('nav').querySelectorAll('[data-v=ops],[data-v=users]')) b.setAttribute('aria-current', b.dataset.v === v);
+  for (const b of $('nav').querySelectorAll('[data-v=ops],[data-v=users],[data-v=prod],[data-v=stats]')) b.setAttribute('aria-current', b.dataset.v === v);
   $('secOps').classList.toggle('hidden', v !== 'ops');
   $('secUsers').classList.toggle('hidden', v !== 'users');
+  $('secProd').classList.toggle('hidden', v !== 'prod');
+  $('secStats').classList.toggle('hidden', v !== 'stats');
   $('opsBtns').classList.toggle('hidden', v !== 'ops');
   $('addFab').classList.toggle('hidden', v !== 'ops');
 }
@@ -67,7 +69,7 @@ $('nav').addEventListener('click', async e => {
   if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
   if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
   setView(v);
-  if (v === 'users') loadUsers(); else loadOps();
+  if (v === 'users') loadUsers(); else if (v === 'prod') window.loadProd?.(); else if (v === 'stats') window.loadStats?.(); else loadOps();
 });
 
 // ── العمليات ──
@@ -102,6 +104,7 @@ for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('clic
 function openForm(op) {
   edit = op ? op.id : null;
   F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: OPT.size.includes(op?.size) ? op.size : '', mode: op?.mode || '' };
+  { const t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); $('opDate').max = t.toISOString().slice(0, 10); $('opDate').value = op?.op_date || $('opDate').max; }
   $('wo').value = op?.work_order || ''; $('name').value = op?.name || ''; $('product').value = op?.product || ''; $('notes').value = op?.notes || '';
   $('team').value = op ? teamOf(op) : ''; $('workers').value = op?.workers || '';
   $('names').innerHTML = [...new Set(ops.map(o => o.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
@@ -117,13 +120,14 @@ $('cancel').onclick = closeForm;
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const team = parseFloat($('team').value) || 0, workers = parseInt($('workers').value) || 0;
+  const opDate = $('opDate').value;
   const name = $('name').value.trim(), wo = $('wo').value.trim(), product = $('product').value.trim(), bag = F.unit === 'كيس';
-  const bad = { wo: !wo, product: !product, dept: !F.dept, name: !name, unit: !F.unit, reinf: bag && !F.reinf, handle: bag && !F.handle, bottom: bag && !F.bottom,
+  const bad = { wo: !wo, date: !opDate, product: !product, dept: !F.dept, name: !name, unit: !F.unit, reinf: bag && !F.reinf, handle: bag && !F.handle, bottom: bag && !F.bottom,
     size: !F.size, mode: !F.mode, workers: !(workers >= 1), team: !(team > 0) };
   let first = null;
   for (const f of document.querySelectorAll('#form .f[data-k]')) { const b = bad[f.dataset.k]; f.classList.toggle('bad', b); if (b && !first) first = f; }
   if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); const n = Object.values(bad).filter(Boolean).length; toast(n > 1 ? `في ${n} خانات ناقصة، معلّمة بالأحمر` : 'في خانة ناقصة، معلّمة بالأحمر'); return; }
-  const body = { ...F, work_order: wo, name, product, team_output: team, workers, notes: $('notes').value };
+  const body = { ...F, op_date: opDate, work_order: wo, name, product, team_output: team, workers, notes: $('notes').value };
   $('saveBtn').disabled = true;
   try {
     await api(edit ? 'operations/' + edit : 'operations', { method: edit ? 'PUT' : 'POST', body });
@@ -159,7 +163,7 @@ function render() {
       ${tags ? `<div class="tags">${tags}</div>` : ''}
       ${isAdmin() ? `<div class="pts"><strong>${p ?? '—'}</strong><span>نقطة لكل ${esc(o.unit)}</span></div>` : ''}
       <div class="meta"><span>${esc(o.workers)} عامل · ${esc(teamOf(o))} ${esc(o.unit)} بالساعة للكل</span><span>العامل الواحد: ${esc(o.rate)} ${esc(o.unit)} بالساعة</span></div>
-      <div class="by">${mine ? 'أضفتها إنت' : 'أضافها: ' + esc(o.by_name)}${canTouch(o) ? '' : ' · <span class="lock">للعرض فقط</span>'}</div></button>`;
+      <div class="by"><span dir="ltr">${esc(o.op_date || '')}</span> · ${mine ? 'أضفتها إنت' : 'أضافها: ' + esc(o.by_name)}${canTouch(o) ? '' : ' · <span class="lock">للعرض فقط</span>'}</div></button>`;
   }).join('');
 }
 $('q').addEventListener('input', e => { q = e.target.value; render(); });
