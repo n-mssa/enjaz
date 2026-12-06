@@ -22,6 +22,11 @@ function enrich(o) {
   return { ...o, team, perWorker, ppu: team > 0 && o.workers > 0 ? (60 * o.workers) / team : null, cap: perWorker * 8 };
 }
 
+// على الموبايل الجداول بتصير كروت: كل خانة بتاخد اسم عمودها
+window.labelTables = root => { for (const t of root.querySelectorAll('table.st')) {
+  const h = [...t.querySelectorAll(':scope>thead th')].map(x => x.textContent.trim());
+  for (const tr of t.querySelectorAll(':scope>tbody>tr')) [...tr.children].forEach((c, i) => { if (!c.colSpan || c.colSpan === 1) c.dataset.l = h[i] || ''; });
+} };
 let S = { ops: [], log: null, dept: 'الكل', range: 'all', sort: 'count', q: '', open: null, logOn: false };
 
 async function get(path) {
@@ -159,6 +164,7 @@ function draw() {
 
   $('stBody').innerHTML = list.length || S.logOn ? h : '<div class="empty">ما في بيانات بهاي الفترة.</div>';
   // تفاصيل المرحلة بتنعرض بعرض الشاشة الظاهر، بشريط تمرير خاص فيها، عشان ما توسّع الجدول الكبير
+  window.labelTables($('stBody'));
   const tw = $('stTbl')?.parentElement; if (tw) tw.style.setProperty('--tw', tw.clientWidth - 24 + 'px');
   const qi = $('stQ'); if (qi && S.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); S.focusQ = false; }
 }

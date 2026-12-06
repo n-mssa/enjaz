@@ -43,6 +43,7 @@ function render() {
         <td>${mine ? 'إنت' : esc(r.by_name)}</td><td>${admin() || mine ? `<button class="tab" data-e="${r.id}">تعديل</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div></section>`;
   }).join('');
+  window.labelTables?.($('plist'));
 }
 
 // ── النموذج ──
