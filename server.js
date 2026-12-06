@@ -223,18 +223,49 @@ function cleanOp(b) {
   return op;
 }
 
-const OPS_SQL = `SELECT o.*, DATE_FORMAT(COALESCE(o.op_date, o.created_at),'%Y-%m-%d') AS op_date, u.full_name AS by_name
+const OPS_SQL = `SELECT o.*, DATE_FORMAT(COALESCE(o.op_date, o.created_at),'%Y-%m-%d') AS op_date, u.full_name AS by_name,
+  (SELECT p.qty FROM production_log p WHERE p.op_id=o.id ORDER BY p.id DESC LIMIT 1) AS prod_qty,
+  (SELECT p.hours FROM production_log p WHERE p.op_id=o.id ORDER BY p.id DESC LIMIT 1) AS prod_hours
   FROM operations o JOIN users u ON u.id=o.user_id`;
+
+// الإنتاج الفعلي بينكتب بنفس نموذج العملية (خانتين اختياريتين): الكمية الكلية والساعات.
+// كل عملية إلها تسجيل إنتاج واحد بس، بيتحدّث مع العملية.
+function cleanProd(b) {
+  const has = v => v !== undefined && v !== null && String(v).trim() !== '';
+  if (!has(b.prod_qty) && !has(b.prod_hours)) return null;
+  const qty = Math.round(Number(b.prod_qty) * 100) / 100, hours = Math.round(Number(b.prod_hours) * 100) / 100;
+  if (!(qty > 0 && qty <= 1000000)) return 'اكتب الكمية الكلية اللي انعملت (أو فضّي الخانتين)';
+  if (!(hours > 0 && hours <= 24)) return 'اكتب كم ساعة اشتغلوا (من 0 لـ 24)، أو فضّي الخانتين';
+  return { qty, hours };
+}
+async function syncProd(opId, prod, userId) {
+  if (!prod) { await pool.query('DELETE FROM production_log WHERE op_id=?', [opId]); return; }
+  const [[op]] = await pool.query("SELECT *, DATE_FORMAT(COALESCE(op_date, created_at),'%Y-%m-%d') AS day FROM operations WHERE id=?", [opId]);
+  const team = +op.team_output || +op.rate * +op.workers;
+  const row = {
+    op_id: op.id, work_date: op.day, dept: op.dept, work_order: op.work_order || '',
+    name: op.name, unit: op.unit, qty: prod.qty, workers: op.workers, hours: prod.hours,
+    ppu: Math.round((60 * op.workers / team) * 10000) / 10000, notes: '',
+  };
+  const [[ex]] = await pool.query('SELECT id FROM production_log WHERE op_id=? ORDER BY id DESC LIMIT 1', [opId]);
+  if (ex) await pool.query('UPDATE production_log SET ? WHERE id=?', [row, ex.id]);
+  else await pool.query('INSERT INTO production_log SET ?', { ...row, user_id: userId });
+}
 
 app.get('/api/operations', auth, wrap(async (req, res) => {
   const [rows] = await pool.query(OPS_SQL + ' ORDER BY FIELD(o.dept,?,?,?), o.created_at', LISTS.dept);
+  // المشرف بيشوف أرقام الإنتاج الفعلي لعملياته هو بس
+  if (req.user.role !== 'admin') for (const o of rows) if (o.user_id !== req.user.id) { o.prod_qty = null; o.prod_hours = null; }
   res.json({ operations: rows });
 }));
 
 app.post('/api/operations', auth, wrap(async (req, res) => {
   const op = cleanOp(req.body);
   if (typeof op === 'string') return fail(res, 400, op);
+  const prod = cleanProd(req.body);
+  if (typeof prod === 'string') return fail(res, 400, prod);
   const [r] = await pool.query('INSERT INTO operations SET ?', { ...op, user_id: req.user.id });
+  await syncProd(r.insertId, prod, req.user.id);
   const [[row]] = await pool.query(OPS_SQL + ' WHERE o.id=?', [r.insertId]);
   res.status(201).json({ operation: row });
 }));
@@ -250,13 +281,17 @@ app.put('/api/operations/:id', auth, wrap(async (req, res) => {
   if (!(await ownedOp(req, res))) return;
   const op = cleanOp(req.body);
   if (typeof op === 'string') return fail(res, 400, op);
+  const prod = cleanProd(req.body);
+  if (typeof prod === 'string') return fail(res, 400, prod);
   await pool.query('UPDATE operations SET ? WHERE id=?', [op, +req.params.id]);
+  await syncProd(+req.params.id, prod, req.user.id);
   const [[row]] = await pool.query(OPS_SQL + ' WHERE o.id=?', [+req.params.id]);
   res.json({ operation: row });
 }));
 
 app.delete('/api/operations/:id', auth, wrap(async (req, res) => {
   if (!(await ownedOp(req, res))) return;
+  await pool.query('DELETE FROM production_log WHERE op_id=?', [+req.params.id]);
   await pool.query('DELETE FROM operations WHERE id=?', [+req.params.id]);
   res.json({ ok: true });
 }));

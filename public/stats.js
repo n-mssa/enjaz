@@ -129,7 +129,7 @@ function draw() {
   // ── الإنتاج الفعلي (من سجل الإنتاج اليومي) ──
   h += S.logOn ? drawLog() : `<section class="sbox muted"><h2>الإنتاج الفعلي والساعات المنتجة</h2>
     <p>النظام لحد هلأ بيسجّل <b>سرعة</b> كل مرحلة (كم وحدة بالساعة)، بس ما بيسجّل <b>كم وحدة انعملت فعلياً</b> بكل يوم ولا كم ساعة اشتغلوا.
-    عشان هيك ما في أرقام عن إنتاج كل قسم أو نسبة الإنجاز من ${TARGET} نقطة. هاد بيحتاج «سجل الإنتاج اليومي».</p></section>`;
+    عشان هيك ما في أرقام عن إنتاج كل قسم أو نسبة الإنجاز من ${TARGET} نقطة.</p></section>`;
 
   // ── المراحل: كل مرة انقاست فيها ──
   const qq = norm(S.q);
@@ -181,7 +181,7 @@ function detail(g) {
 // ── سجل الإنتاج اليومي (بيظهر بس لما السيرفر يكون فيه الجدول الجديد) ──
 function drawLog() {
   const rows = S.log.filter(r => inRange(r.work_date) && (S.dept === 'الكل' || r.dept === S.dept));
-  if (!rows.length) return `<section class="sbox muted"><h2>الإنتاج الفعلي والساعات المنتجة</h2><p>لسا ما في إنتاج مسجّل بهاي الفترة. المشرفين بيسجّلوه من زر «سجل الإنتاج».</p></section>`;
+  if (!rows.length) return `<section class="sbox muted"><h2>الإنتاج الفعلي والساعات المنتجة</h2><p>لسا ما في إنتاج مسجّل بهاي الفترة. بيظهر هون لما المشرف يعبّي خانتي «الكمية الكلية» و«عدد الساعات» بنموذج العملية.</p></section>`;
   // النقاط المكتسبة = الكمية × نقاط الوحدة · المتاح = العمال × الساعات × 60
   const by = new Map();
   for (const r of rows) {
@@ -199,7 +199,22 @@ function drawLog() {
     ${B.map(b => { const pw = b.earned / (b.wd || 1); return `<tr><th${S.dept === 'الكل' ? '' : ' dir="ltr"'}>${esc(b.k)}</th><td>${r0(b.qty)}</td><td>${r2(b.earned / 60)}</td><td>${r2(b.avail / 60)}</td>
       <td><b>${r0(pw)}</b></td><td>${pct(pw / TARGET)} ${bar(pw / TARGET)}</td></tr>`; }).join('')}
     </tbody></table></div>
+    ${S.dept === 'الكل' ? dailyTable(rows) : ''}
     <p class="note">ساعات منتجة = مجموع (الكمية × نقاط الوحدة) ÷ 60. نقاط العامل باليوم = النقاط المكتسبة ÷ أيام-العمال (كل 8 ساعات عمل = يوم عامل).</p></section>`;
+}
+
+// مجموع النقاط لكل يوم (كل الأقسام سوا)
+function dailyTable(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    if (!by.has(r.work_date)) by.set(r.work_date, { d: r.work_date, earned: 0, avail: 0 });
+    const b = by.get(r.work_date); b.earned += +r.qty * +r.ppu; b.avail += +r.workers * +r.hours * 60;
+  }
+  const D = [...by.values()].sort((a, b) => b.d.localeCompare(a.d));
+  return `<h2 style="margin-top:18px">مجموع النقاط حسب اليوم</h2><div class="tw"><table class="st"><thead><tr><th>اليوم</th><th>النقاط المكتسبة</th><th>ساعات منتجة</th><th>ساعات عمل</th><th>نقاط للعامل باليوم</th><th>من الهدف ${TARGET}</th></tr></thead><tbody>
+    ${D.map(b => { const pw = b.earned / ((b.avail / 60 / 8) || 1); return `<tr><th dir="ltr">${esc(b.d)}</th><td><b>${r0(b.earned)}</b></td><td>${r2(b.earned / 60)}</td><td>${r2(b.avail / 60)}</td>
+      <td>${r0(pw)}</td><td>${pct(pw / TARGET)} ${bar(pw / TARGET)}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
 }
 
 // ── التحكم ──

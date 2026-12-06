@@ -229,7 +229,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 
 /* ── الموبايل: الجداول بتصير كروت ── */
 @media(max-width:700px){
-  #secStats,#secProd{padding-inline:12px}
+  #secStats{padding-inline:12px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .kpi{padding:10px 12px}.kpi strong{font-size:22px}
   .sbox{padding:12px;border-radius:16px}
@@ -293,7 +293,6 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <div class="who" id="who"></div>
     <nav class="nav" id="nav">
       <button data-v="ops" aria-current="true">العمليات</button>
-      <button data-v="prod">سجل الإنتاج</button>
       <button data-v="stats" class="adm">التحليلات</button>
       <button data-v="users" class="adm">المستخدمين</button>
       <button data-v="pw">تغيير كلمة السر</button>
@@ -311,14 +310,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 </main>
 <button class="btn add fab" id="addFab">+ إضافة عملية</button>
 
-<main id="secProd" class="hidden">
-  <div class="secHead"><h2>سجل الإنتاج اليومي</h2><button class="btn add" id="addProd">+ تسجيل إنتاج</button></div>
-  <p class="note">سجّل كل يوم كم وحدة انعملت بكل مرحلة، وكم عامل وكم ساعة اشتغلوا عليها. المشرف بيشوف تسجيلاته هو بس، والحسابات والنسب بتظهر للمدير بس.</p>
-  <div class="tabs" id="pRange" role="toolbar">
-    <button class="tab" data-r="7" aria-pressed="false">آخر 7 أيام</button><button class="tab" data-r="30" aria-pressed="true">آخر 30 يوم</button><button class="tab" data-r="365" aria-pressed="false">آخر سنة</button>
-  </div>
-  <div id="plist"><div class="empty">جاري التحميل…</div></div>
-</main>
+
 
 <main id="secStats" class="hidden">
   <div class="secHead"><h2>التحليلات</h2></div>
@@ -361,6 +353,11 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <div class="hint">الرجاء كتابة الناتج الفعلي خلال ساعة كاملة، سواء فرد أو جماعة، دون تقسيم الكميات على الأفراد.</div>
     <div class="step"><button type="button" data-st="team" data-d="-1" aria-label="أقل">−</button><input id="team" inputmode="decimal" placeholder="مثال: 50"><button type="button" data-st="team" data-d="1" aria-label="أكثر">+</button></div>
     <div class="err">لازم رقم أكبر من صفر</div></div>
+  <div class="bag" data-k="prod"><div class="f"><div class="lb">الإنتاج الفعلي <small>(اختياري، بس مهم للتحليلات)</small></div>
+    <div class="hint">كم انعمل بالمجمل على هاي المرحلة بهاد التاريخ، وكم ساعة اشتغلوا عليها.</div></div>
+    <div class="f"><label for="pQty">الكمية الكلية اللي انعملت</label><input type="number" id="pQty" class="inp" min="0" step="any" inputmode="decimal" placeholder="مثال: 3200" style="max-width:260px"></div>
+    <div class="f"><label for="pHours">عدد الساعات</label><input type="number" id="pHours" class="inp" min="0" max="24" step="0.25" inputmode="decimal" placeholder="مثال: 6" style="max-width:260px"></div>
+    <div class="err" id="pErr" style="margin-bottom:12px">اكتب الكمية والساعات مع بعض، أو خلّي الخانتين فاضيات</div></div>
   <div class="f"><label for="notes">ملاحظات <small>(اختياري: صعوبات، شو بأثر على السرعة)</small></label><textarea id="notes"></textarea></div>
   <div class="live">
     <div class="res" id="res"></div>
@@ -395,23 +392,9 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
   <div class="row"><button class="btn del" id="yesDel">أيوه احذفها</button><button class="btn ghost" id="noDel">لا، ارجع</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
-<!-- نموذج تسجيل الإنتاج -->
-<div class="over" id="prOver"><form class="sheet" id="prForm" novalidate>
-  <h2 id="prTitle">تسجيل إنتاج</h2>
-  <div class="f"><label for="prFind">المرحلة <small>(ابحث برقم أمر العمل أو اسم المرحلة)</small></label>
-    <input type="text" id="prFind" autocomplete="off" placeholder="مثلاً 13167 أو تجليد قاعدة">
-    <div class="picks" id="prPicks"></div><div class="hint" id="prSel" hidden></div></div>
-  <div class="f"><label for="prDate">التاريخ</label><input type="date" id="prDate" class="inp"></div>
-  <div class="f"><label for="prQty">الكمية اللي انعملت</label><input type="number" id="prQty" class="inp" min="0" step="any" inputmode="decimal"></div>
-  <div class="f"><label for="prWorkers">عدد العمال</label><input type="number" id="prWorkers" class="inp" min="1" step="1" inputmode="numeric"></div>
-  <div class="f"><label for="prHours">عدد الساعات اللي اشتغلوها على هاي المرحلة</label><input type="number" id="prHours" class="inp" min="0" max="24" step="0.25" inputmode="decimal"></div>
-  <div class="f"><label for="prNotes">ملاحظات <small>(اختياري)</small></label><textarea id="prNotes"></textarea></div>
-  <div class="live"><span class="res" id="prRes"></span><div class="row">
-    <button type="button" class="btn del" id="prDel" hidden>حذف</button><button type="button" class="btn ghost" id="prCancel">إلغاء</button><button class="btn save" id="prSave">حفظ</button></div></div>
-</form></div>
+
 
 <script src="app.js"></script>
-<script src="production.js"></script>
 <script src="stats.js"></script>
 </body>
 </html>
