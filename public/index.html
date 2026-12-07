@@ -212,6 +212,10 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 .grow{cursor:pointer}
 .grow:hover,.grow.on{background:var(--chip)}
 .det>td{background:var(--bg);padding:10px}
+.orow{cursor:pointer}.orow:hover>td{background:var(--chip)}
+.st .nt>td{white-space:normal;color:var(--ink);font-size:13px;padding-top:0;background:light-dark(#fffaf0,#2a2618)}
+.st tr.orow:has(+ .nt)>td{border-bottom:0}
+.st .nt>td>span{display:block;position:sticky;inset-inline-start:0;max-inline-size:calc(var(--tw,100%) - 40px)}
 .dw{position:sticky;inset-inline-start:10px;max-inline-size:var(--tw,100%);overflow-x:auto}
 .st.inner{font-size:13px}.st.inner thead th{background:var(--bg)}
 .hbar{display:inline-block;inline-size:60px;block-size:8px;background:var(--chip);border-radius:4px;vertical-align:middle;margin-inline-start:6px;overflow:hidden}

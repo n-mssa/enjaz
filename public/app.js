@@ -114,6 +114,7 @@ function openForm(op) {
   syncForm(); $('over').classList.add('on'); $('over').scrollTop = 0;
 }
 const closeForm = () => $('over').classList.remove('on');
+window.openOpForm = openForm; // صفحة التحليلات بتفتح نفس النموذج
 $('addTop').onclick = $('addFab').onclick = () => openForm();
 $('cancel').onclick = closeForm;
 
@@ -133,7 +134,7 @@ $('form').addEventListener('submit', async e => {
   $('saveBtn').disabled = true;
   try {
     await api(edit ? 'operations/' + edit : 'operations', { method: edit ? 'PUT' : 'POST', body });
-    closeForm(); toast('انحفظت ✓'); await loadOps();
+    closeForm(); toast('انحفظت ✓'); await loadOps(); if (view === 'stats') window.loadStats?.();
   } catch (err) { toast(err.message); }
   $('saveBtn').disabled = false;
 });
@@ -141,7 +142,7 @@ $('form').addEventListener('submit', async e => {
 $('delBtn').onclick = () => { const o = ops.find(x => x.id === edit); $('confTxt').textContent = `رح تنحذف «${o?.name || ''}» من القائمة.`; $('conf').classList.add('on'); };
 $('noDel').onclick = () => $('conf').classList.remove('on');
 $('yesDel').onclick = async () => {
-  try { await api('operations/' + edit, { method: 'DELETE' }); toast('انحذفت'); closeForm(); await loadOps(); }
+  try { await api('operations/' + edit, { method: 'DELETE' }); toast('انحذفت'); closeForm(); await loadOps(); if (view === 'stats') window.loadStats?.(); }
   catch (err) { toast(err.message); }
   $('conf').classList.remove('on');
 };
