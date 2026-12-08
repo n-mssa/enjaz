@@ -1,7 +1,7 @@
 {
 const DEPTS = ['تجليد ذكور', 'تجليد إناث', 'تجاري'];
 const OPT = {
-  dept: DEPTS, unit: ['علبة', 'كيس'], reinf: ['مع تقوية', 'بدون تقوية'], handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
+  dept: DEPTS, unit: ['علبة', 'كيس'], pieces: ['قطعة', 'قطعتين'], reinf: ['مع تقوية', 'بدون تقوية'], handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
   bottom: ['عادي', 'قالب'], size: ['صغير جداً', 'صغير', 'وسط', 'كبير', 'كبير جداً'], mode: ['يدوي', 'ماكينة', 'يدوي + ماكينة'],
 };
 const $ = id => document.getElementById(id);
@@ -102,7 +102,7 @@ for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('clic
 
 function openForm(op) {
   edit = op ? op.id : null;
-  F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: OPT.size.includes(op?.size) ? op.size : '', mode: op?.mode || '' };
+  F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', pieces: op?.pieces || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: OPT.size.includes(op?.size) ? op.size : '', mode: op?.mode || '' };
   { const t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); $('opDate').max = t.toISOString().slice(0, 10); $('opDate').value = op?.op_date || $('opDate').max; }
   $('wo').value = op?.work_order || ''; $('name').value = op?.name || ''; $('product').value = op?.product || ''; $('notes').value = op?.notes || '';
   $('team').value = op ? teamOf(op) : ''; $('workers').value = op?.workers || '';
@@ -123,7 +123,7 @@ $('form').addEventListener('submit', async e => {
   const team = parseFloat($('team').value) || 0, workers = parseInt($('workers').value) || 0;
   const opDate = $('opDate').value;
   const name = $('name').value.trim(), wo = $('wo').value.trim(), product = $('product').value.trim(), bag = F.unit === 'كيس';
-  const bad = { wo: !wo, date: !opDate, product: !product, dept: !F.dept, name: !name, unit: !F.unit, reinf: bag && !F.reinf, handle: bag && !F.handle, bottom: bag && !F.bottom,
+  const bad = { wo: !wo, date: !opDate, product: !product, dept: !F.dept, name: !name, unit: !F.unit, pieces: bag && !F.pieces, reinf: bag && !F.reinf, handle: bag && !F.handle, bottom: bag && !F.bottom,
     size: !F.size, mode: !F.mode, workers: !(workers >= 1), team: !(team > 0) };
   const pq = $('pQty').value.trim(), ph = $('pHours').value.trim();
   bad.prod = (!!pq !== !!ph) || (pq && !(+pq > 0)) || (ph && !(+ph > 0 && +ph <= 24));
@@ -160,7 +160,7 @@ function render() {
   const list = pool.filter(o => (filter === 'الكل' || o.dept === filter) && (!qq || String(o.work_order).toLowerCase().includes(qq) || o.name.toLowerCase().includes(qq)));
   if (!list.length) { $('list').innerHTML = qq ? `<div class="empty">ما في نتائج لـ «${esc(q.trim())}».</div>` : `<div class="empty">لسا ما في مراحل مسجّلة${filter !== 'الكل' ? ' بهاد القسم' : ''}.<br>اضغط «+ إضافة عملية» وابدأ.</div>`; return; }
   $('list').innerHTML = list.map((o, i) => {
-    const tags = [o.product, o.size, o.mode, o.reinf, o.handle, o.bottom].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('');
+    const tags = [o.product, o.size, o.mode, o.pieces, o.reinf, o.handle, o.bottom].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('');
     const p = pts(teamOf(o), o.workers), mine = o.user_id === me.id;
     return `<button class="card" style="--i:${Math.min(i, 12)}" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}${o.work_order ? `<span class="wo">أمر عمل ${esc(o.work_order)}</span>` : ''}</div><h3>${esc(o.name)}</h3></div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}

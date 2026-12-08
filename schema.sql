@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS operations (
   name       VARCHAR(150) NOT NULL,
   product    VARCHAR(150) NOT NULL DEFAULT '',
   unit       VARCHAR(20)  NOT NULL,
+  pieces     VARCHAR(20)  NOT NULL DEFAULT '',     -- للأكياس: قطعة / قطعتين
   reinf      VARCHAR(30)  NOT NULL DEFAULT '',
   handle     VARCHAR(30)  NOT NULL DEFAULT '',
   bottom     VARCHAR(30)  NOT NULL DEFAULT '',

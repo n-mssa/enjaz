@@ -23,6 +23,7 @@ if (!JWT_SECRET || JWT_SECRET.length < 20 || JWT_SECRET.startsWith('replace_')) 
 const LISTS = {
   dept: ['تجليد ذكور', 'تجليد إناث', 'تجاري'],
   unit: ['علبة', 'كيس'],
+  pieces: ['قطعة', 'قطعتين'],
   reinf: ['مع تقوية', 'بدون تقوية'],
   handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
   bottom: ['عادي', 'قالب'],
@@ -54,6 +55,7 @@ async function initDb() {
     name VARCHAR(150) NOT NULL,
     product VARCHAR(150) NOT NULL DEFAULT '',
     unit VARCHAR(20) NOT NULL,
+    pieces VARCHAR(20) NOT NULL DEFAULT '',
     reinf VARCHAR(30) NOT NULL DEFAULT '',
     handle VARCHAR(30) NOT NULL DEFAULT '',
     bottom VARCHAR(30) NOT NULL DEFAULT '',
@@ -84,6 +86,14 @@ async function initDb() {
     await pool.query("ALTER TABLE operations ADD COLUMN team_output DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER mode");
     await pool.query("UPDATE operations SET team_output = rate * workers");
     console.log('✓ انضاف عمود إنتاج كل العمال بالساعة');
+  }
+
+  // ترقية: عدد القطع للأكياس (قطعة / قطعتين). عمود جديد فاضي، ما بيعدّل أي سطر موجود
+  const [[{ pc }]] = await pool.query(
+    "SELECT COUNT(*) pc FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='operations' AND COLUMN_NAME='pieces'");
+  if (pc === 0) {
+    await pool.query("ALTER TABLE operations ADD COLUMN pieces VARCHAR(20) NOT NULL DEFAULT '' AFTER unit");
+    console.log('✓ انضاف عمود عدد القطع للأكياس');
   }
 
   // ترقية: تاريخ العملية (المدخل بيختاره). العمليات القديمة بتضل فاضية بهاد العمود،
@@ -198,14 +208,14 @@ function cleanOp(b) {
   const pick = k => (LISTS[k].includes(b[k]) ? b[k] : '');
   const op = {
     work_order: s(b.work_order, 30), op_date: String(b.op_date || ''), dept: pick('dept'), name: s(b.name, 150), product: s(b.product, 150), unit: pick('unit'),
-    reinf: '', handle: '', bottom: '', size: pick('size'), mode: pick('mode'),
+    pieces: '', reinf: '', handle: '', bottom: '', size: pick('size'), mode: pick('mode'),
     team_output: Math.round(Number(b.team_output) * 100) / 100, workers: Math.trunc(Number(b.workers)) || 0,
     src: 'قياس فعلي', notes: s(b.notes, 2000),
   };
   // إنتاجية العامل الواحد بالساعة = إنتاج الكل ÷ عدد العمال (النظام بيحسبها، مش المدخل)
   op.rate = op.workers > 0 ? Math.round((op.team_output / op.workers) * 100) / 100 : 0;
   const bag = op.unit === 'كيس';
-  if (bag) { op.reinf = pick('reinf'); op.handle = pick('handle'); op.bottom = pick('bottom'); }
+  if (bag) { op.pieces = pick('pieces'); op.reinf = pick('reinf'); op.handle = pick('handle'); op.bottom = pick('bottom'); }
   if (!op.work_order) return 'اكتب رقم أمر العمل';
   if (!validDay(op.op_date)) return 'اختار التاريخ';
   if (Date.parse(op.op_date + 'T00:00:00Z') > Date.now() + 864e5) return 'التاريخ لسا ما إجا';
@@ -213,6 +223,7 @@ function cleanOp(b) {
   if (!op.dept) return 'اختار القسم';
   if (!op.name) return 'اكتب اسم المرحلة';
   if (!op.unit) return 'اختار تصنيف العمل';
+  if (bag && !op.pieces) return 'اختار قطعة أو قطعتين';
   if (bag && !op.reinf) return 'اختار التقوية';
   if (bag && !op.handle) return 'اختار نوع اليد';
   if (bag && !op.bottom) return 'اختار التكعيب';
@@ -304,7 +315,7 @@ app.get('/api/export.xlsx', auth, adminOnly, wrap(async (req, res) => {
   const ws = wb.addWorksheet('العمليات', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 4 }] });
   const cols = [
     ['رقم أمر العمل', 14], ['القسم', 14], ['اسم المرحلة', 26], ['نوع العمل', 26], ['المقاس', 12], ['يدوي أو ماكينة', 15],
-    ['تصنيف العمل', 12], ['تقوية (للأكياس)', 14], ['نوع اليد (للأكياس)', 14], ['التكعيب (للأكياس)', 14],
+    ['تصنيف العمل', 12], ['قطعة / قطعتين (للأكياس)', 14], ['تقوية (للأكياس)', 14], ['نوع اليد (للأكياس)', 14], ['التكعيب (للأكياس)', 14],
     ['الإنتاج بالساعة (لعامل واحد)', 15], ['عدد العمال على هذه المرحلة', 14], ['عدد القطع المنتجة — ساعة واحدة', 16],
     ['النقاط للوحدة (تلقائي)', 14], ['ملاحظات (صعوبات، أخطاء شائعة، شو بأثر على السرعة)', 42], ['أضافها', 16], ['تاريخ الإضافة', 13],
   ];
@@ -330,22 +341,22 @@ app.get('/api/export.xlsx', auth, adminOnly, wrap(async (req, res) => {
     const team = +o.team_output || 0, w = +o.workers || 0;
     const row = ws.getRow(r);
     row.values = [
-      o.work_order, o.dept, o.name, o.product, o.size, o.mode, o.unit, o.reinf, o.handle, o.bottom,
-      { formula: `IF(N(L${r})=0,"",ROUND(M${r}/L${r},2))`, result: w > 0 ? Math.round((team / w) * 100) / 100 : '' },
+      o.work_order, o.dept, o.name, o.product, o.size, o.mode, o.unit, o.pieces || '', o.reinf, o.handle, o.bottom,
+      { formula: `IF(N(M${r})=0,"",ROUND(N${r}/M${r},2))`, result: w > 0 ? Math.round((team / w) * 100) / 100 : '' },
       w, team,
-      { formula: `IF(N(M${r})=0,"",ROUND(60*L${r}/M${r},2))`, result: team > 0 ? Math.round((6000 * w) / team) / 100 : '' },
+      { formula: `IF(N(N${r})=0,"",ROUND(60*M${r}/N${r},2))`, result: team > 0 ? Math.round((6000 * w) / team) / 100 : '' },
       o.notes || '', o.by_name, new Date(o.created_at),
     ];
     row.eachCell({ includeEmpty: true }, (c, n) => {
       if (n > cols.length) return;
       c.font = font;
       c.border = { top: border, bottom: border, left: border, right: border };
-      c.alignment = { vertical: 'top', horizontal: n === 1 ? 'right' : undefined, wrapText: n === 3 || n === 4 || n === 15 };
+      c.alignment = { vertical: 'top', horizontal: n === 1 ? 'right' : undefined, wrapText: n === 3 || n === 4 || n === 16 };
     });
-    const pts = row.getCell(14);
+    const pts = row.getCell(15);
     pts.font = { ...font, bold: true };
     pts.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6F4EA' } };
-    row.getCell(17).numFmt = 'yyyy-mm-dd';
+    row.getCell(18).numFmt = 'yyyy-mm-dd';
   });
   ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:4' };
   ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: cols.length } };
