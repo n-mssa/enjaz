@@ -296,6 +296,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <nav class="nav" id="nav">
       <button data-v="ops" aria-current="true">العمليات</button>
       <button data-v="stats" class="adm">التحليلات</button>
+      <button data-v="hours" class="adm">ساعات العمل</button>
       <button data-v="users" class="adm">المستخدمين</button>
       <button data-v="pw">تغيير كلمة السر</button>
       <button data-v="out">خروج</button>
@@ -375,7 +376,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
   <div class="f" id="uUserF"><label for="uUser">اسم المستخدم <small>(إنجليزي، للدخول)</small></label><input type="text" id="uUser" dir="ltr" autocapitalize="off" spellcheck="false"></div>
   <div class="f"><label for="uPass" id="uPassL">كلمة السر</label><input type="password" id="uPass" dir="ltr" autocomplete="new-password"></div>
   <div class="f"><div class="lb">الصلاحية</div><div class="chips" id="uRole">
-    <button type="button" class="chip" data-r="supervisor">مشرف</button><button type="button" class="chip" data-r="admin">مدير</button></div></div>
+    <button type="button" class="chip" data-r="supervisor">مشرف</button><button type="button" class="chip" data-r="admin">مدير</button><button type="button" class="chip" data-r="hours">ساعات العمل بس</button></div></div>
   <div class="msg" id="uMsg"></div>
   <div class="live"><div></div><div class="row"><button type="button" class="btn ghost" id="uCancel">إلغاء</button><button class="btn save">حفظ</button></div></div>
 </form></div>

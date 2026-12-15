@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ساعات العمل — قسم التجليد</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;
+--acc:#c4472f;--accBg:#fbe7e3;--btn:#de5e49;--red:#b3261e;--ok:#2e7d4f;--green:#c5e0b4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.5 Alexandria,Tahoma,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+b,strong,h1,h2,h3{font-weight:500}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:12px max(4vw,14px)}
+.top{max-width:720px;margin:auto;display:flex;align-items:center;gap:12px}
+.top img{height:42px}
+h1{margin:0;font-size:24px;line-height:1.2;flex:1}
+.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;white-space:nowrap}
+main{max-width:720px;margin:auto;padding:14px max(4vw,12px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.f{margin-bottom:12px}
+.f:last-child{margin-bottom:0}
+label.l{display:block;font-weight:500;margin-bottom:4px;font-size:16px}
+input[type=text],input[type=password],input[type=date],input[type=time],input[type=number],textarea{width:100%;border:2px solid var(--line);
+  background:#fff;border-radius:12px;padding:8px 12px;font-size:19px;min-height:52px}
+textarea{min-height:60px;font-size:16px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tick{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer;min-height:52px;
+  user-select:none;margin-bottom:8px}
+.tick input{width:26px;height:26px;accent-color:var(--acc);flex:none;margin:0}
+.tick span{flex:1}
+.tick small{color:var(--soft);font-size:15px}
+.tick:has(input:checked){border-color:var(--acc);background:var(--accBg)}
+.net{display:flex;align-items:baseline;justify-content:space-between;gap:10px;background:var(--accBg);color:var(--acc);
+  border-radius:14px;padding:10px 14px;margin:4px 0 12px}
+.net strong{font-size:36px;line-height:1;direction:ltr}
+.save{width:100%;border:0;border-radius:14px;min-height:58px;font-size:21px;font-weight:500;background:var(--btn);color:#fff;cursor:pointer}
+.save:disabled{opacity:.6}
+.msg{min-height:24px;margin-top:8px;text-align:center;font-weight:400}
+.msg.bad{color:var(--red)}.msg.good{color:var(--ok)}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px}
+.gh{background:var(--green);padding:10px 14px;font-size:15px}
+.gh b{font-size:17px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start}
+th{font-size:13px;color:var(--soft);font-weight:400}
+.num{direction:ltr;text-align:end;white-space:nowrap}
+td small{display:block;color:var(--soft);font-size:13px}
+.x{border:0;background:none;color:var(--soft);font-size:24px;line-height:1;cursor:pointer;padding:0 4px}
+.x:hover{color:var(--red)}
+.gf{display:flex;gap:14px;flex-wrap:wrap;padding:8px 14px;font-weight:500;font-size:15px}
+.gn{padding:0 14px 12px}
+.gn small{color:var(--soft);font-size:13px}
+.empty{color:var(--soft);text-align:center;padding:20px}
+#login{max-width:400px;margin:30px auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <img src="logo_white.svg" alt="المصنع الوطني">
+  <h1>ساعات العمل</h1>
+  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="dl" hidden href="api/hours/export.xlsx">تنزيل الشيت</a>
+</div></header>
+
+<main>
+  <form id="login" class="card" hidden>
+    <div class="f"><label class="l" for="lu">اسم المستخدم</label><input type="text" id="lu" autocomplete="username" autocapitalize="none" dir="ltr"></div>
+    <div class="f"><label class="l" for="lp">كلمة السر</label><input type="password" id="lp" autocomplete="current-password" dir="ltr"></div>
+    <button class="save">دخول</button>
+    <div class="msg bad" id="lmsg"></div>
+  </form>
+
+  <div id="app" hidden>
+    <form id="form" autocomplete="off">
+      <div class="card">
+        <div class="row f">
+          <div><label class="l" for="date">التاريخ</label><input type="date" id="date" required></div>
+          <div><label class="l" for="wo">رقم امر العمل</label><input type="text" id="wo" list="wos" inputmode="numeric" required></div>
+        </div>
+        <div class="f"><label class="l" for="cust">اسم الزبون</label><input type="text" id="cust" list="custs"></div>
+        <div class="f"><label class="l" for="prod">وصف المنتج</label><input type="text" id="prod" list="prods"></div>
+      </div>
+
+      <div class="card">
+        <div class="f"><label class="l" for="name">الاسم</label><input type="text" id="name" list="names" required></div>
+        <div class="row f">
+          <div><label class="l" for="from">من الساعة</label><input type="time" id="from" required></div>
+          <div><label class="l" for="to">لحد الساعة</label><input type="time" id="to" required></div>
+        </div>
+        <label class="tick"><input type="checkbox" id="lunch"><span>استراحة الغدا</span><small>30 دقيقة</small></label>
+        <label class="tick"><input type="checkbox" id="prayer"><span>الصلاة</span><small>20 دقيقة</small></label>
+        <label class="tick"><input type="checkbox" id="evening"><span>استراحة الساعة 6</span><small>10 دقايق</small></label>
+        <div class="net"><span>عدد ساعات العمل</span><strong id="net">—</strong></div>
+        <div class="f"><label class="l" for="qty">الكمية المنتجة</label><input type="number" id="qty" inputmode="numeric" min="0" step="any"></div>
+        <button class="save" id="save">حفظ</button>
+        <div class="msg" id="msg" role="status"></div>
+      </div>
+    </form>
+
+    <div id="list"></div>
+  </div>
+</main>
+
+<datalist id="names"></datalist><datalist id="wos"></datalist><datalist id="custs"></datalist><datalist id="prods"></datalist>
+
+<script>
+const $ = id => document.getElementById(id);
+const BREAKS = { lunch: 30, prayer: 20, evening: 10 };
+const KEEP = 'wh_last'; // آخر أمر عمل ووقت واستراحات، عشان ما تنكتب لكل عاملة من جديد
+let orders = {};
+
+async function api(url, opt = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', ...opt });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== 'api/login') { showLogin(); throw new Error(j.error || 'لازم تسجّل دخول'); }
+  if (r.status === 403) { location.href = './'; throw new Error(j.error); } // المشرفين: رجوع للنظام
+  if (!r.ok) throw new Error(j.error || 'صار خطأ');
+  return j;
+}
+const toMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const hm = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const opts = list => [...new Set(list.filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('');
+
+function calc() {
+  const a = toMin($('from').value), z = toMin($('to').value);
+  if (a === null || z === null) return null;
+  if (z <= a) return -1;
+  return z - a - ['lunch', 'prayer', 'evening'].reduce((s, k) => s + ($(k).checked ? BREAKS[k] : 0), 0);
+}
+function showNet() { const n = calc(); $('net').textContent = n === null ? '—' : n <= 0 ? '؟' : hm(n); }
+function say(t, bad) { $('msg').textContent = t; $('msg').className = 'msg ' + (bad ? 'bad' : 'good'); }
+function showLogin() { $('app').hidden = true; $('dl').hidden = true; $('login').hidden = false; $('lu').focus(); }
+
+$('login').onsubmit = async e => {
+  e.preventDefault(); $('lmsg').textContent = '';
+  try { await api('api/login', { method: 'POST', body: JSON.stringify({ username: $('lu').value, password: $('lp').value }) }); $('lp').value = ''; start(); }
+  catch (err) { $('lmsg').textContent = err.message; }
+};
+
+async function suggest() {
+  const j = await api('api/hours/suggest');
+  orders = j.orders;
+  $('names').innerHTML = opts(j.names);
+  $('wos').innerHTML = opts(Object.keys(orders));
+  $('custs').innerHTML = opts(Object.values(orders).map(o => o.customer));
+  $('prods').innerHTML = opts(Object.values(orders).map(o => o.product));
+  return j;
+}
+
+async function start() {
+  const j = await suggest();
+  $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('back').hidden = j.role !== 'admin';
+  if (!$('date').value) $('date').value = today();
+  const last = JSON.parse(localStorage.getItem(KEEP) || '{}');
+  for (const k of ['wo', 'cust', 'prod', 'from', 'to']) if (last[k] && !$(k).value) $(k).value = last[k];
+  for (const k of ['lunch', 'prayer', 'evening']) if (k in last) $(k).checked = last[k];
+  showNet(); load();
+  $('name').focus();
+}
+
+// رقم أمر عمل معروف: بيعبّي اسم الزبون ووصف المنتج لحاله
+$('wo').addEventListener('change', () => {
+  const o = orders[$('wo').value.trim()];
+  if (o) { $('cust').value = o.customer; $('prod').value = o.product; }
+});
+
+async function load() {
+  const d = $('date').value;
+  const { rows, notes } = await api('api/hours/day?date=' + d);
+  const groups = [];
+  for (const r of rows) {
+    let g = groups.find(x => x.wo === r.work_order);
+    if (!g) groups.push(g = { wo: r.work_order, rows: [] });
+    g.rows.push(r);
+  }
+  $('list').innerHTML = groups.length ? groups.map(g => {
+    const last = g.rows[g.rows.length - 1];
+    const qty = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
+    return `<div class="grp">
+      <div class="gh"><b>امر عمل ${esc(g.wo)}</b>${last.customer ? ' · ' + esc(last.customer) : ''}${last.product ? '<br>' + esc(last.product) : ''}</div>
+      <table><thead><tr><th>الاسم</th><th class="num">ساعات</th><th class="num">الكمية</th><th></th></tr></thead><tbody>
+      ${g.rows.map(r => {
+        const br = [r.lunch && 'غدا', r.prayer && 'صلاة', r.evening && 'استراحة 6'].filter(Boolean).join('، ');
+        return `<tr><td>${esc(r.name)}<small>${r.start ? r.start + ' – ' + r.end + (br ? ' · ناقص ' + br : '') : 'من الشيت القديم'}</small></td>
+          <td class="num"><b>${hm(r.minutes)}</b></td><td class="num">${r.qty ?? ''}</td>
+          <td><button type="button" class="x" data-id="${r.id}" data-name="${esc(r.name)}" aria-label="حذف">×</button></td></tr>`;
+      }).join('')}</tbody></table>
+      <div class="gf"><span>عدد العمال: ${g.rows.length}</span><span>مجموع الانتاج: ${qty}</span></div>
+      <div class="gn"><textarea data-wo="${esc(g.wo)}" placeholder="الملاحظات">${esc(notes[g.wo])}</textarea><small></small></div>
+    </div>`;
+  }).join('') : '<div class="empty">لسا ما في ولا اسم مسجّل بهاد اليوم</div>';
+}
+
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('.x'); if (!b) return;
+  if (!confirm('بدك تحذف ' + b.dataset.name + '؟')) return;
+  try { await api('api/hours/' + b.dataset.id, { method: 'DELETE' }); load(); } catch (err) { say(err.message, true); }
+});
+// الملاحظات بتنحفظ لحالها لما تطلع من الخانة
+$('list').addEventListener('change', async e => {
+  const t = e.target.closest('textarea'); if (!t) return;
+  const hint = t.nextElementSibling;
+  try {
+    await api('api/hours/notes', { method: 'PUT', body: JSON.stringify({ date: $('date').value, work_order: t.dataset.wo, notes: t.value }) });
+    hint.textContent = '✓ انحفظت الملاحظات';
+  } catch (err) { hint.textContent = err.message; }
+});
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const n = calc();
+  if (n === -1) return say('وقت النهاية لازم يكون بعد وقت البداية', true);
+  if (n !== null && n <= 0) return say('الاستراحات أكثر من وقت الشغل', true);
+  const body = {
+    date: $('date').value, work_order: $('wo').value, customer: $('cust').value, product: $('prod').value,
+    name: $('name').value, start: $('from').value, end: $('to').value,
+    lunch: $('lunch').checked, prayer: $('prayer').checked, evening: $('evening').checked, qty: $('qty').value,
+  };
+  $('save').disabled = true;
+  try {
+    const { row } = await api('api/hours', { method: 'POST', body: JSON.stringify(body) });
+    localStorage.setItem(KEEP, JSON.stringify({ wo: body.work_order, cust: body.customer, prod: body.product,
+      from: body.start, to: body.end, lunch: body.lunch, prayer: body.prayer, evening: body.evening }));
+    say(`✓ انحفظ: ${row.name} — ${hm(row.minutes)} ساعة`);
+    $('name').value = ''; $('qty').value = ''; $('name').focus();
+    load(); suggest();
+  } catch (err) { say(err.message, true); }
+  $('save').disabled = false;
+};
+
+['from', 'to'].forEach(k => $(k).addEventListener('input', showNet));
+['lunch', 'prayer', 'evening'].forEach(k => $(k).addEventListener('change', showNet));
+$('date').addEventListener('change', () => { $('msg').textContent = ''; if ($('date').value) load(); });
+
+start().catch(() => {});
+</script>
+</body>
+</html>

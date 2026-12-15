@@ -8,10 +8,12 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 const ExcelJS = require('exceljs');
+const hoursPage = require('./hours'); // صفحة ساعات العمل
 
 const {
   PORT = 3000, DB_HOST = 'localhost', DB_PORT = 3306, DB_USER, DB_PASS, DB_NAME = 'binding_ops',
   JWT_SECRET, ADMIN_USER = 'Admin', ADMIN_PASS, ADMIN_NAME = 'مدير النظام', COOKIE_SECURE = 'false',
+  HOURS_USER = '', HOURS_PASS = '', HOURS_NAME = 'أم محمد',
 } = process.env;
 
 if (!JWT_SECRET || JWT_SECRET.length < 20 || JWT_SECRET.startsWith('replace_')) {
@@ -42,7 +44,7 @@ async function initDb() {
     username VARCHAR(50) NOT NULL UNIQUE,
     full_name VARCHAR(100) NOT NULL,
     password_hash VARCHAR(100) NOT NULL,
-    role ENUM('admin','supervisor') NOT NULL DEFAULT 'supervisor',
+    role ENUM('admin','supervisor','hours') NOT NULL DEFAULT 'supervisor',
     active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
@@ -127,6 +129,8 @@ async function initDb() {
     INDEX (work_date), INDEX (dept), INDEX (op_id), INDEX (user_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
+  await hoursPage.init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME });
+
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users WHERE role='admin'");
   if (n === 0) {
     if (!ADMIN_PASS) { console.error('✗ ما في مدير، حط ADMIN_PASS بملف .env'); process.exit(1); }
@@ -174,7 +178,9 @@ app.post('/api/login', wrap(async (req, res) => {
     return fail(res, 401, 'اسم المستخدم أو كلمة السر غلط');
   }
   attempts.delete(key);
-  res.cookie('sid', jwt.sign({ uid: u.id }, JWT_SECRET, { expiresIn: '12h' }), cookieOpts);
+  // حساب ساعات العمل بيضل داخل 30 يوم، عشان ما تنطلب كلمة السر كل يوم
+  const long = u.role === 'hours';
+  res.cookie('sid', jwt.sign({ uid: u.id }, JWT_SECRET, { expiresIn: long ? '30d' : '12h' }), long ? { ...cookieOpts, maxAge: 30 * 24 * 3600 * 1000 } : cookieOpts);
   res.json({ user: publicUser(u) });
 }));
 
@@ -186,6 +192,9 @@ const auth = wrap(async (req, res, next) => {
   try { uid = jwt.verify(req.cookies.sid || '', JWT_SECRET).uid; } catch { return fail(res, 401, 'لازم تسجّل دخول'); }
   const [[u]] = await pool.query('SELECT * FROM users WHERE id=?', [uid]);
   if (!u || !u.active) return fail(res, 401, 'لازم تسجّل دخول');
+  // حساب «ساعات العمل» بيشوف صفحة الساعات بس، وما بيوصل لأي اشي تاني بالنظام
+  if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
+    return fail(res, 403, 'هاد الحساب لصفحة ساعات العمل بس');
   req.user = u;
   next();
 });
@@ -379,7 +388,7 @@ app.post('/api/users', auth, adminOnly, wrap(async (req, res) => {
   const username = String(req.body.username || '').trim();
   const full_name = String(req.body.full_name || '').trim().slice(0, 100);
   const password = String(req.body.password || '');
-  const role = req.body.role === 'admin' ? 'admin' : 'supervisor';
+  const role = ['admin', 'hours'].includes(req.body.role) ? req.body.role : 'supervisor';
   if (!/^[A-Za-z0-9_.\-]{3,50}$/.test(username)) return fail(res, 400, 'اسم المستخدم: 3 أحرف أو أكثر، إنجليزي وأرقام بس');
   if (!full_name) return fail(res, 400, 'اكتب الاسم الكامل');
   if (password.length < 6) return fail(res, 400, 'كلمة السر لازم 6 أحرف أو أكثر');
@@ -403,13 +412,13 @@ app.put('/api/users/:id', auth, adminOnly, wrap(async (req, res) => {
     if (!n) return fail(res, 400, 'اكتب الاسم الكامل');
     set.full_name = n;
   }
-  if (req.body.role !== undefined) set.role = req.body.role === 'admin' ? 'admin' : 'supervisor';
+  if (req.body.role !== undefined) set.role = ['admin', 'hours'].includes(req.body.role) ? req.body.role : 'supervisor';
   if (req.body.active !== undefined) set.active = req.body.active ? 1 : 0;
   if (req.body.password) {
     if (String(req.body.password).length < 6) return fail(res, 400, 'كلمة السر لازم 6 أحرف أو أكثر');
     set.password_hash = await bcrypt.hash(String(req.body.password), 10);
   }
-  if (id === req.user.id && (set.role === 'supervisor' || set.active === 0))
+  if (id === req.user.id && ((set.role && set.role !== 'admin') || set.active === 0))
     return fail(res, 400, 'ما بتقدر توقف حسابك أو تشيل صلاحية المدير عن حالك');
   if (!Object.keys(set).length) return res.json({ ok: true });
   await pool.query('UPDATE users SET ? WHERE id=?', [set, id]);
@@ -486,6 +495,8 @@ app.get('/api/stats/production', auth, adminOnly, wrap(async (req, res) => {
     FROM production_log ORDER BY work_date`);
   res.json({ rows });
 }));
+
+hoursPage.routes(app, { pool, auth, wrap, fail });
 
 app.use('/api', (req, res) => fail(res, 404, 'مش موجود'));
 app.use((err, req, res, next) => {
