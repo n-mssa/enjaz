@@ -56,6 +56,16 @@ td small{display:block;color:var(--soft);font-size:13px}
 .gn{padding:0 14px 12px}
 .gn small{color:var(--soft);font-size:13px}
 .empty{color:var(--soft);text-align:center;padding:20px}
+.wide main,.wide .top{max-width:1400px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.tabs button{border:2px solid var(--line);background:var(--card);border-radius:12px;min-height:50px;font-size:18px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:500}
+.sheetwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.sheet{border-collapse:collapse;font-size:14px;min-width:1100px}
+.sheet th{background:var(--green);color:var(--ink);font-weight:500;font-size:13px;position:sticky;top:0}
+.sheet th,.sheet td{border:1px solid #b9c4c8;padding:6px 8px;text-align:center;vertical-align:middle}
+.sheet td.l{text-align:start}
+.sheet tr.day td{border-top:3px solid var(--ink)}
 #login{max-width:400px;margin:30px auto}
 [hidden]{display:none!important}
 </style>
@@ -77,6 +87,8 @@ td small{display:block;color:var(--soft);font-size:13px}
   </form>
 
   <div id="app" hidden>
+    <div class="tabs"><button type="button" id="tAdd" aria-pressed="true">تسجيل</button><button type="button" id="tView" aria-pressed="false">عرض</button></div>
+    <div id="vAdd">
     <form id="form" autocomplete="off">
       <div class="card">
         <div class="row f">
@@ -104,6 +116,11 @@ td small{display:block;color:var(--soft);font-size:13px}
     </form>
 
     <div id="list"></div>
+    </div>
+    <div id="vView" hidden><div class="sheetwrap"><table class="sheet"><thead><tr>
+      <th>التاريخ</th><th>اليوم</th><th>الاسم</th><th>عدد ساعات العمل</th><th>الكمية المنتجة</th><th>معدل الانتاج / عامل</th>
+      <th>عدد العمال</th><th>مجموع الانتاج</th><th>رقم امر العمل</th><th>اسم الزبون</th><th>وصف المنتج</th><th>الملاحظات</th>
+    </tr></thead><tbody id="sheet"></tbody></table></div></div>
   </div>
 </main>
 
@@ -239,6 +256,48 @@ $('form').onsubmit = async e => {
 ['from', 'to'].forEach(k => $(k).addEventListener('input', showNet));
 ['lunch', 'prayer', 'evening'].forEach(k => $(k).addEventListener('change', showNet));
 $('date').addEventListener('change', () => { $('msg').textContent = ''; if ($('date').value) load(); });
+
+// ── تبويب «عرض»: كل السجلات بنفس شكل الشيت، الأحدث فوق ──
+const DAYS = ['الاحد', 'الاثنين', 'الثلاثاء', 'الاربعاء', 'الخميس', 'الجمعة', 'السبت'];
+function tab(v) {
+  $('tAdd').setAttribute('aria-pressed', v === 'add'); $('tView').setAttribute('aria-pressed', v === 'view');
+  $('vAdd').hidden = v !== 'add'; $('vView').hidden = v !== 'view';
+  document.body.classList.toggle('wide', v === 'view');
+  if (v === 'view') loadSheet(); else load();
+}
+$('tAdd').onclick = () => tab('add');
+$('tView').onclick = () => tab('view');
+async function loadSheet() {
+  $('sheet').innerHTML = '<tr><td colspan="12" class="empty">جاري التحميل…</td></tr>';
+  const { rows, notes } = await api('api/hours/all');
+  const days = [];
+  for (const r of rows) {
+    let d = days[days.length - 1];
+    if (!d || d.date !== r.date) days.push(d = { date: r.date, groups: [] });
+    let g = d.groups.find(x => x.wo === r.work_order);
+    if (!g) d.groups.push(g = { wo: r.work_order, rows: [] });
+    g.rows.push(r);
+  }
+  let html = '';
+  for (const d of days) {
+    const n = d.groups.reduce((s, g) => s + g.rows.length, 0);
+    const [y, m, dd] = d.date.split('-');
+    d.groups.forEach((g, gi) => {
+      const last = g.rows[g.rows.length - 1], sum = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
+      g.rows.forEach((r, i) => {
+        const rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : '';
+        html += `<tr class="${gi === 0 && i === 0 ? 'day' : ''}">`
+          + (gi === 0 && i === 0 ? `<td rowspan="${n}">${+dd}/${+m}/${y}</td><td rowspan="${n}">${DAYS[new Date(d.date + 'T00:00:00Z').getUTCDay()]}</td>` : '')
+          + `<td class="l">${esc(r.name)}</td><td>${hm(r.minutes)}</td><td>${r.qty ?? ''}</td><td>${rate}</td>`
+          + (i === 0 ? `<td rowspan="${g.rows.length}">${g.rows.length}</td><td rowspan="${g.rows.length}">${sum}</td><td rowspan="${g.rows.length}">${esc(g.wo)}</td>
+            <td rowspan="${g.rows.length}" class="l">${esc(last.customer)}</td><td rowspan="${g.rows.length}" class="l">${esc(last.product)}</td>
+            <td rowspan="${g.rows.length}" class="l">${esc(notes[d.date + '|' + g.wo] || '')}</td>` : '')
+          + '</tr>';
+      });
+    });
+  }
+  $('sheet').innerHTML = html || '<tr><td colspan="12" class="empty">لسا ما في سجلات</td></tr>';
+}
 
 start().catch(() => {});
 </script>

@@ -114,6 +114,13 @@ function routes(app, { pool, auth, wrap, fail }) {
   const allowed = (req, res, next) => (['admin', 'hours'].includes(req.user.role) ? next() : fail(res, 403, 'هاي الصفحة لحساب ساعات العمل والمدير بس'));
   const g = (m, url, fn) => app[m]('/api/hours' + url, auth, allowed, wrap(fn));
 
+  // كل السجلات، لتبويب «عرض» (نفس شكل الشيت)
+  g('get', '/all', async (req, res) => {
+    const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date DESC, id');
+    const [nr] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, work_order, notes FROM work_hours_notes");
+    res.json({ rows: rows.map(shape), notes: Object.fromEntries(nr.map(x => [x.d + '|' + x.work_order, x.notes])) });
+  });
+
   g('get', '/day', async (req, res) => {
     const d = String(req.query.date || '');
     if (!isDate(d)) return fail(res, 400, 'التاريخ مش صحيح');
