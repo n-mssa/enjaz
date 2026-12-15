@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   username      VARCHAR(50)  NOT NULL UNIQUE,
   full_name     VARCHAR(100) NOT NULL,
   password_hash VARCHAR(100) NOT NULL,
-  role          ENUM('admin','supervisor') NOT NULL DEFAULT 'supervisor',
+  role          ENUM('admin','supervisor','hours') NOT NULL DEFAULT 'supervisor', -- hours = صفحة ساعات العمل بس
   active        TINYINT(1)   NOT NULL DEFAULT 1,
   created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -60,4 +60,32 @@ CREATE TABLE IF NOT EXISTS production_log (
   created_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX (work_date), INDEX (dept), INDEX (op_id), INDEX (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- صفحة ساعات العمل (السيرفر بيعملها لحاله، وما بتلمس الجداول الموجودة)
+CREATE TABLE IF NOT EXISTS work_hours (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT           NULL,               -- مين سجّله (فاضي للسطور اللي انقلت من الشيت القديم)
+  work_date  DATE          NOT NULL,
+  work_order VARCHAR(30)   NOT NULL,
+  customer   VARCHAR(150)  NOT NULL DEFAULT '',
+  product    VARCHAR(200)  NOT NULL DEFAULT '',
+  name       VARCHAR(100)  NOT NULL,
+  start_time TIME          NULL,
+  end_time   TIME          NULL,
+  lunch      TINYINT(1)    NOT NULL DEFAULT 0,  -- 30 دقيقة
+  prayer     TINYINT(1)    NOT NULL DEFAULT 0,  -- 20 دقيقة
+  evening    TINYINT(1)    NOT NULL DEFAULT 0,  -- 10 دقايق
+  minutes    INT           NOT NULL,            -- صافي دقايق الشغل بعد الاستراحات
+  qty        DECIMAL(12,2) NULL,
+  imported   TINYINT(1)    NOT NULL DEFAULT 0,
+  created_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (work_date), INDEX (work_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS work_hours_notes (
+  work_date  DATE        NOT NULL,
+  work_order VARCHAR(30) NOT NULL,
+  notes      TEXT        NOT NULL,
+  PRIMARY KEY (work_date, work_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

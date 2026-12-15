@@ -37,6 +37,7 @@ function showLogin() {
   setTimeout(() => $('lu').focus(), 50);
 }
 async function enterApp(user) {
+  if (user.role === 'hours') { location.href = 'hours.html'; return; } // حساب ساعات العمل بيشوف صفحته بس
   me = user;
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('who').textContent = me.full_name + ' · ' + (isAdmin() ? 'مدير النظام' : 'مشرف');
@@ -66,6 +67,7 @@ $('nav').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const v = b.dataset.v;
   if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
+  if (v === 'hours') { location.href = 'hours.html'; return; }
   if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
   setView(v);
   if (v === 'users') loadUsers(); else if (v === 'stats') window.loadStats?.(); else loadOps();
@@ -186,7 +188,7 @@ async function loadUsers() {
 }
 function renderUsers() {
   $('ulist').innerHTML = users.map((u, i) => `<div class="ucard" style="--i:${i}"><div>
-      <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${u.role === 'admin' ? 'مدير' : 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
+      <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${{ admin: 'مدير', hours: 'ساعات العمل' }[u.role] || 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
       <div class="meta"><span dir="ltr">${esc(u.username)}</span><span>${u.ops_count} عملية</span></div></div>
     <div class="ubtns"><button data-a="edit" data-id="${u.id}">تعديل</button>${u.id === me.id ? '' : `<button data-a="toggle" data-id="${u.id}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></div>`).join('');
 }
