@@ -175,7 +175,9 @@ async function suggest() {
 
 async function start() {
   const j = await suggest();
-  $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role !== 'admin';
+  $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role !== 'admin' && !j.viewOnly;
+  // مشاهد بس (زي المشرف اللي انعطى صلاحية عرض): الجدول بدون فورم التسجيل
+  if (j.viewOnly) { document.querySelector('.tabs').hidden = true; $('out').hidden = true; tab('view'); return; }
   if (!$('date').value) $('date').value = today();
   const last = JSON.parse(localStorage.getItem(KEEP) || '{}');
   for (const k of ['wo', 'cust', 'prod', 'from', 'to']) if (last[k] && !$(k).value) $(k).value = last[k];
