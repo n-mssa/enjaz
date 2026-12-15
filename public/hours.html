@@ -76,6 +76,7 @@ td small{display:block;color:var(--soft);font-size:13px}
   <h1>ساعات العمل</h1>
   <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
   <a class="dl" id="dl" hidden href="api/hours/export.xlsx">تنزيل الشيت</a>
+  <a class="dl" id="out" hidden href="#">خروج</a>
 </div></header>
 
 <main>
@@ -154,7 +155,7 @@ function calc() {
 }
 function showNet() { const n = calc(); $('net').textContent = n === null ? '—' : n <= 0 ? '؟' : hm(n); }
 function say(t, bad) { $('msg').textContent = t; $('msg').className = 'msg ' + (bad ? 'bad' : 'good'); }
-function showLogin() { $('app').hidden = true; $('dl').hidden = true; $('login').hidden = false; $('lu').focus(); }
+function showLogin() { $('app').hidden = true; $('dl').hidden = true; $('out').hidden = true; $('login').hidden = false; $('lu').focus(); }
 
 $('login').onsubmit = async e => {
   e.preventDefault(); $('lmsg').textContent = '';
@@ -174,7 +175,7 @@ async function suggest() {
 
 async function start() {
   const j = await suggest();
-  $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('back').hidden = j.role !== 'admin';
+  $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role !== 'admin';
   if (!$('date').value) $('date').value = today();
   const last = JSON.parse(localStorage.getItem(KEEP) || '{}');
   for (const k of ['wo', 'cust', 'prod', 'from', 'to']) if (last[k] && !$(k).value) $(k).value = last[k];
@@ -298,6 +299,8 @@ async function loadSheet() {
   }
   $('sheet').innerHTML = html || '<tr><td colspan="12" class="empty">لسا ما في سجلات</td></tr>';
 }
+
+$('out').onclick = async e => { e.preventDefault(); await api('api/logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
 
 start().catch(() => {});
 </script>
