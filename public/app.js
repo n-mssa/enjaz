@@ -42,6 +42,8 @@ async function enterApp(user) {
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('who').textContent = me.full_name + ' · ' + (isAdmin() ? 'مدير النظام' : 'مشرف');
   for (const e of document.querySelectorAll('.adm')) e.classList.toggle('hidden', !isAdmin());
+  // مشرف معطى صلاحية عرض ساعات العمل (HOURS_VIEWERS): بيطلعله زر «ساعات العمل»
+  if (!isAdmin()) api('hours/suggest').then(() => document.querySelector('#nav [data-v=hours]').classList.remove('hidden')).catch(() => {});
   setView('ops');
   await loadOps();
 }

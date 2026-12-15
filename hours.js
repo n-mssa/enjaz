@@ -111,7 +111,17 @@ const shape = r => ({ ...r, lunch: !!r.lunch, prayer: !!r.prayer, evening: !!r.e
 
 function routes(app, { pool, auth, wrap, fail }) {
   // المدير وحساب الساعات بس
-  const allowed = (req, res, next) => (['admin', 'hours'].includes(req.user.role) ? next() : fail(res, 403, 'هاي الصفحة لحساب ساعات العمل والمدير بس'));
+  // HOURS_VIEWERS بملف .env: أسماء مستخدمين (مفصولة بفاصلة) بيشوفوا «عرض» وتنزيل الشيت بس، بدون تسجيل أو تعديل
+  const viewers = String(process.env.HOURS_VIEWERS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  const canEdit = u => ['admin', 'hours'].includes(u.role);
+  const canView = u => canEdit(u) || viewers.includes(String(u.username).toLowerCase());
+  const deny = res => fail(res, 403, 'هاي الصفحة لحساب ساعات العمل والمدير بس');
+  const READ_ONLY = new Set(['/all', '/suggest', '/export.xlsx']);
+  const allowed = (req, res, next) => {
+    if (canEdit(req.user)) return next();
+    if (canView(req.user) && req.method === 'GET' && READ_ONLY.has(req.path.replace(/^\/api\/hours/, ''))) return next();
+    deny(res);
+  };
   const g = (m, url, fn) => app[m]('/api/hours' + url, auth, allowed, wrap(fn));
 
   // كل السجلات، لتبويب «عرض» (نفس شكل الشيت)
@@ -135,7 +145,7 @@ function routes(app, { pool, auth, wrap, fail }) {
     const [os] = await pool.query(`SELECT w.work_order, w.customer, w.product FROM work_hours w
       JOIN (SELECT work_order, MAX(id) id FROM work_hours GROUP BY work_order) l ON l.id=w.id`);
     const names = [...new Set([...SEED_NAMES, ...nm.map(x => x.name)])].sort((a, b) => a.localeCompare(b, 'ar'));
-    res.json({ names, orders: Object.fromEntries(os.map(o => [o.work_order, { customer: o.customer, product: o.product }])), role: req.user.role });
+    res.json({ names, orders: Object.fromEntries(os.map(o => [o.work_order, { customer: o.customer, product: o.product }])), role: req.user.role, viewOnly: !canEdit(req.user) });
   });
 
   g('post', '', async (req, res) => {
