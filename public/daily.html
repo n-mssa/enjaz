@@ -320,7 +320,8 @@ function renderDay() {
     <div><span>نسبة التالف</span><strong>${fmt(t.waste_pct)}%</strong><small>من (المنتج + التالف)</small></div>`;
   $('opsTitle').textContent = `العمليات (${rows.length})`;
   $('addOp').hidden = !c.edit;
-  if (!rows.length) { $('ops').innerHTML = `<div class="empty">ما في عمليات مسجّلة بهاد اليوم.${c.edit ? '<br>اضغط «+ إضافة عملية».' : ''}</div>`; return; }
+  const noEntry = day.status === 'open' && !can('daily_edit') ? '<br><small>الإدخال بيكون من حساب معلّم عليه «التقرير اليومي: إدخال» بصفحة المستخدمين.</small>' : '';
+  if (!rows.length) { $('ops').innerHTML = `<div class="empty">ما في عمليات مسجّلة بهاد اليوم.${c.edit ? '<br>اضغط «+ إضافة عملية».' : noEntry}</div>`; return; }
   const st = r => (r.item_status ? `<span class="badge ${r.item_status}">${r.item_status} · ${r.item_status === 'WP' ? 'نصف مصنع' : 'جاهز'}</span>` : '');
   const btns = r => (c.edit ? `<button type="button" class="btn ghost sm" data-edit="${r.id}">تعديل</button> <button type="button" class="btn del sm" data-delop="${r.id}">حذف</button>` : '');
   $('ops').innerHTML = `<div class="tw wide-only"><table><thead><tr><th>المنتج / العملية</th><th>الخط</th><th>الكمية</th><th>من – لحد</th><th>التشغيل</th><th>التوقف</th>
