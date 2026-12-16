@@ -84,7 +84,9 @@ async function init(pool) {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
   // الأقسام الأساسية: بتنضاف إذا مش موجودة (المدير بيقدر يوقفها أو يغيّر اسمها من «الأقسام»)
-  for (const [i, n] of DEFAULT_SECTIONS.entries()) await pool.query('INSERT IGNORE INTO daily_sections (name, sort_order) VALUES (?,?)', [n, i + 1]);
+  const [have] = await pool.query('SELECT name FROM daily_sections');
+  for (const [i, n] of DEFAULT_SECTIONS.entries())
+    if (!have.some(x => x.name === n)) await pool.query('INSERT INTO daily_sections (name, sort_order) VALUES (?,?)', [n, i + 1]);
 
   // أيام الشيتات الورقية من daily-import.json، كلها معتمدة لأنها أيام خلصت.
   // كل يوم وقسم بينقل مرة وحدة بس (محفوظ بـ daily_imports)، فلما ينضاف شيت جديد للملف بينقل هو بس،
@@ -356,6 +358,23 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     await pool.query(`UPDATE daily_days SET status='open', return_note=?, approved_by=NULL, approved_at=NULL WHERE work_date=? AND section_id=?`,
       [note, date, sec]);
     res.json(await dayPayload(date, sec, req.user));
+  });
+
+  // المدير: نقل يوم كامل لقسم تاني (مثلاً شيت انحط بالقسم الغلط)
+  r('post', '/day/:date/move', null, async (req, res) => {
+    const date = parseDate(req.params.date), from = await sectionParam(req, req.query.section), to = await sectionParam(req, req.body?.to);
+    if (from === to) bad(400, 'اختار قسم غير هاد');
+    const [[busy]] = await pool.query('SELECT id FROM daily_entries WHERE work_date=? AND section_id=? LIMIT 1', [date, to]);
+    if (busy) bad(409, 'القسم التاني فيه عمليات بنفس اليوم. انقل أو احذف عملياته أول');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query('UPDATE daily_entries SET section_id=? WHERE work_date=? AND section_id=?', [to, date, from]);
+      await conn.query('DELETE FROM daily_days WHERE work_date=? AND section_id=?', [date, to]);
+      await conn.query('UPDATE daily_days SET section_id=? WHERE work_date=? AND section_id=?', [to, date, from]);
+      await conn.commit();
+    } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+    res.json(await dayPayload(date, to, req.user));
   });
 
   // ── ملخص فترة وتنزيل Excel ──
