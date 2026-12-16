@@ -66,7 +66,12 @@ td small{display:block;color:var(--soft);font-size:13px}
 .spec .lb:first-child{margin-top:0}
 .det{font-size:14px;color:var(--soft)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;margin:0 0 10px;color:var(--soft)}
-.legend i{display:inline-block;width:18px;height:14px;border-radius:4px;vertical-align:middle;margin-inline-end:4px;border:1px solid #0001}
+.legend{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--ink)}
+.legend b{font-size:14px;margin-inline-end:4px}
+.keys{display:flex;flex-wrap:wrap;gap:4px;direction:rtl}
+.keys span{border-radius:8px;padding:4px 10px;font-size:13px;text-align:center;min-width:74px;border:1px solid #0001}
+.keys span small{display:block;font-size:11px;opacity:.8}
+.legend p{margin:6px 0 0;font-size:13px;color:var(--soft);width:100%}
 .kpi{border-collapse:collapse;width:100%;font-size:15px;background:var(--card)}
 .kpi th,.kpi td{border:1px solid var(--line);padding:6px 8px;text-align:center}
 .kpi th{background:var(--green);font-weight:500;font-size:13px;color:var(--ink)}
@@ -151,8 +156,7 @@ td small{display:block;color:var(--soft);font-size:13px}
     </div>
     <div id="vView" hidden><div class="legend" id="legend" hidden></div><div class="sheetwrap"><table class="sheet"><thead id="sheetHead"></thead><tbody id="sheet"></tbody></table></div></div>
     <div id="vKpi" hidden>
-      <p class="note">معدل الفرد بالساعة لكل عاملة مقارنة بمعدل الفرد على نفس أمر العمل. السطر اللي فيه «+» بيتقسم على عدد الأسماء.
-        الأصفر = ضمن ±5% من المعدل، الأخضر فوقه والأحمر تحته، واللون بيغمق كل ما بعدت.</p>
+      <div class="legend" id="kpiLegend"></div>
       <div class="weeks" id="weeks"></div>
       <div class="sheetwrap"><table class="kpi"><thead><tr><th>الاسم</th><th>أيام</th><th>ساعات</th><th>الكمية (حصتها)</th><th>معدل الفرد / ساعة</th>
         <th>مقارنة بالمعدل</th><th>فوق</th><th>عند</th><th>تحت</th></tr></thead><tbody id="kpiBody"></tbody></table></div>
@@ -201,6 +205,11 @@ function shade(d) {
   const t = Math.min(1, (a - 0.05) / 0.25);
   return d > 0 ? `hsl(${50 + t * 75} ${70 - t * 15}% ${78 - t * 20}%)` : `hsl(${45 - t * 45} ${85 - t * 10}% ${80 - t * 18}%)`;
 }
+// مفتاح الألوان: كل لون مع النسبة اللي بيمثلها
+const KEYS = [[-0.3, '−30%', ' أو أقل', 'تحت المعدل كثير'], [-0.2, '−20%', '', 'تحت المعدل'], [-0.1, '−10%', '', 'تحت المعدل شوي'], [0, '±5%', '', 'عند المعدل'],
+  [0.1, '+10%', '', 'فوق المعدل شوي'], [0.2, '+20%', '', 'فوق المعدل'], [0.3, '+30%', ' أو أكثر', 'فوق المعدل كثير']];
+const legendHtml = () => `<b>مفتاح الألوان</b><div class="keys">${KEYS.map(([d, n, t, s]) => `<span style="background:${shade(d)}"><bdi dir="ltr">${n}</bdi>${t}<small>${s}</small></span>`).join('')}</div>
+  <p>المقارنة = معدل الفرد بالساعة ÷ معدل الفرد لكل العاملات على نفس أمر العمل. السطر اللي فيه «+» بيتقسم على عدد الأسماء.</p>`;
 const pct = d => { const v = Math.round(d * 100); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%'; };
 
 async function api(url, opt = {}) {
@@ -360,6 +369,7 @@ let kpi = null, week = '';
 async function loadKpi() {
   $('kpiBody').innerHTML = '<tr><td colspan="9" class="empty">جاري التحميل…</td></tr>';
   kpi = await api('api/hours/kpi');
+  $('kpiLegend').innerHTML = legendHtml();
   if (!week && kpi.weeks.length) week = kpi.weeks[0].start;
   renderKpi();
 }
@@ -381,9 +391,7 @@ async function loadSheet() {
   // المدير: كل اسم ملوّن حسب معدل الفرد مقارنة بمعدل نفس أمر العمل
   const [{ rows, notes }, an] = await Promise.all([api('api/hours/all'), isAdmin ? api('api/hours/kpi') : null]);
   $('legend').hidden = !an;
-  if (an) $('legend').innerHTML = `<span><i style="background:${shade(-0.3)}"></i>تحت المعدل</span><span><i style="background:${shade(-0.1)}"></i></span>
-    <span><i style="background:${shade(0)}"></i>ضمن ±5% من المعدل</span><span><i style="background:${shade(0.1)}"></i></span><span><i style="background:${shade(0.3)}"></i>فوق المعدل</span>
-    <span>· المعدل = معدل الفرد بالساعة على نفس أمر العمل، والسطر اللي فيه + بيتقسم على عدد الأسماء</span>`;
+  if (an) $('legend').innerHTML = legendHtml();
   const days = [];
   for (const r of rows) {
     let d = days[days.length - 1];
