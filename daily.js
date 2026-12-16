@@ -6,7 +6,7 @@ const path = require('path');
 const ExcelJS = require('exceljs');
 const perms = require('./perms');
 
-const DEFAULT_SECTIONS = ['سراج', 'تجليد ذكور'];
+const DEFAULT_SECTIONS = ['سراج', 'تجليد ذكور', 'تجليد إناث'];
 const COLS = ['shift', 'line', 'product', 'job_no', 'operation', 'quantity', 'start_time', 'end_time', 'downtime_min',
   'waste_operational', 'waste_external', 'workers', 'line_lead', 'item_status', 'note'];
 
@@ -83,33 +83,44 @@ async function init(pool) {
     INDEX (work_date, section_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
-  const [[{ ns }]] = await pool.query('SELECT COUNT(*) ns FROM daily_sections');
-  if (ns === 0) for (const [i, n] of DEFAULT_SECTIONS.entries()) await pool.query('INSERT INTO daily_sections (name, sort_order) VALUES (?,?)', [n, i + 1]);
+  // الأقسام الأساسية: بتنضاف إذا مش موجودة (المدير بيقدر يوقفها أو يغيّر اسمها من «الأقسام»)
+  for (const [i, n] of DEFAULT_SECTIONS.entries()) await pool.query('INSERT IGNORE INTO daily_sections (name, sort_order) VALUES (?,?)', [n, i + 1]);
 
-  // أول تشغيل بس: أيام الشيتات الورقية من daily-import.json، كلها معتمدة لأنها أيام خلصت
+  // أيام الشيتات الورقية من daily-import.json، كلها معتمدة لأنها أيام خلصت.
+  // كل يوم وقسم بينقل مرة وحدة بس (محفوظ بـ daily_imports)، فلما ينضاف شيت جديد للملف بينقل هو بس،
+  // ويوم فيه عمليات أصلاً ما بينلمس.
+  await pool.query(`CREATE TABLE IF NOT EXISTS daily_imports (
+    work_date DATE NOT NULL, section VARCHAR(60) NOT NULL, PRIMARY KEY (work_date, section)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   const file = path.join(__dirname, 'daily-import.json');
-  const [[{ ne }]] = await pool.query('SELECT COUNT(*) ne FROM daily_entries');
-  if (ne === 0 && fs.existsSync(file)) {
-    const days = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const conn = await pool.getConnection();
-    let rows = 0;
-    try {
-      await conn.beginTransaction();
-      for (const d of days) {
-        await conn.query('INSERT IGNORE INTO daily_sections (name, sort_order) VALUES (?, 99)', [d.section]);
-        const [[sec]] = await conn.query('SELECT id FROM daily_sections WHERE name=?', [d.section]);
-        for (const r of d.rows) {
-          await conn.query('INSERT INTO daily_entries SET ?', { work_date: d.work_date, section_id: sec.id, ...Object.fromEntries(COLS.map(k => [k, r[k] ?? null])),
-            downtime_min: r.downtime_min || 0, waste_operational: r.waste_operational || 0, waste_external: r.waste_external || 0, quantity: r.quantity || 0 });
-          rows++;
-        }
-        await conn.query(`INSERT IGNORE INTO daily_days (work_date, section_id, present, absent, note, status, submitted_at, approved_at)
-          VALUES (?,?,?,?,?,'approved',NOW(),NOW())`, [d.work_date, sec.id, d.present, d.absent, d.note]);
+  if (!fs.existsSync(file)) return;
+  const days = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const [done] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, section FROM daily_imports");
+  const seen = new Set(done.map(x => x.d + '|' + x.section));
+  const todo = days.filter(d => !seen.has(d.work_date + '|' + d.section));
+  if (!todo.length) return;
+  const conn = await pool.getConnection();
+  let added = 0, rows = 0;
+  try {
+    await conn.beginTransaction();
+    for (const d of todo) {
+      await conn.query('INSERT IGNORE INTO daily_sections (name, sort_order) VALUES (?, 99)', [d.section]);
+      const [[sec]] = await conn.query('SELECT id FROM daily_sections WHERE name=?', [d.section]);
+      await conn.query('INSERT IGNORE INTO daily_imports VALUES (?,?)', [d.work_date, d.section]);
+      const [[has]] = await conn.query('SELECT id FROM daily_entries WHERE work_date=? AND section_id=? LIMIT 1', [d.work_date, sec.id]);
+      if (has) continue;
+      for (const r of d.rows) {
+        await conn.query('INSERT INTO daily_entries SET ?', { work_date: d.work_date, section_id: sec.id, ...Object.fromEntries(COLS.map(k => [k, r[k] ?? null])),
+          downtime_min: r.downtime_min || 0, waste_operational: r.waste_operational || 0, waste_external: r.waste_external || 0, quantity: r.quantity || 0 });
+        rows++;
       }
-      await conn.commit();
-      console.log(`✓ انقلت ${days.length} يوم (${rows} عملية) من شيتات التقرير اليومي`);
-    } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
-  }
+      await conn.query(`INSERT INTO daily_days (work_date, section_id, present, absent, note, status, submitted_at, approved_at)
+        VALUES (?,?,?,?,?,'approved',NOW(),NOW()) ON DUPLICATE KEY UPDATE status=status`, [d.work_date, sec.id, d.present, d.absent, d.note]);
+      added++;
+    }
+    await conn.commit();
+    if (added) console.log(`✓ انقلت ${added} يوم (${rows} عملية) من شيتات التقرير اليومي`);
+  } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
 }
 
 function routes(app, { pool, auth, wrap, fail, adminOnly }) {
