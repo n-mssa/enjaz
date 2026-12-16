@@ -9,11 +9,13 @@ const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 const ExcelJS = require('exceljs');
 const hoursPage = require('./hours'); // صفحة ساعات العمل
+const dailyPage = require('./daily'); // التقرير اليومي للعمليات
+const perms = require('./perms'); // صلاحيات الصفحات من صفحة المستخدمين
 
 const {
   PORT = 3000, DB_HOST = 'localhost', DB_PORT = 3306, DB_USER, DB_PASS, DB_NAME = 'binding_ops',
   JWT_SECRET, ADMIN_USER = 'Admin', ADMIN_PASS, ADMIN_NAME = 'مدير النظام', COOKIE_SECURE = 'false',
-  HOURS_USER = '', HOURS_PASS = '', HOURS_NAME = 'أم محمد',
+  HOURS_USER = '', HOURS_PASS = '', HOURS_NAME = 'أم محمد', HOURS_VIEWERS = '',
 } = process.env;
 
 if (!JWT_SECRET || JWT_SECRET.length < 20 || JWT_SECRET.startsWith('replace_')) {
@@ -27,7 +29,8 @@ const LISTS = {
   unit: ['علبة', 'كيس'],
   pieces: ['قطعة', 'قطعتين'],
   reinf: ['مع تقوية', 'بدون تقوية'],
-  handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
+  // أنواع اليد الجديدة. العمليات القديمة (حبل، إيد كرفت) بتضل محفوظة زي ما هي، وعند تعديلها بينطلب اختيار نوع من الجديد
+  handle: ['شبر', 'حبل عادي', 'حبل مبروم', 'حبل تربيط', 'كرفت يدوي', 'كرفت ماكينة', 'بدون يد'],
   bottom: ['عادي', 'قالب'],
   size: ['صغير جداً', 'صغير', 'وسط', 'كبير', 'كبير جداً'],
   mode: ['يدوي', 'ماكينة', 'يدوي + ماكينة'],
@@ -130,6 +133,8 @@ async function initDb() {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
   await hoursPage.init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME });
+  await perms.init(pool, { HOURS_VIEWERS });
+  await dailyPage.init(pool);
 
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users WHERE role='admin'");
   if (n === 0) {
@@ -153,7 +158,8 @@ app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }))
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 const fail = (res, code, msg) => res.status(code).json({ error: msg });
 const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: COOKIE_SECURE === 'true', maxAge: 12 * 3600 * 1000 };
-const publicUser = u => ({ id: u.id, username: u.username, full_name: u.full_name, role: u.role, active: !!u.active });
+const publicUser = u => ({ id: u.id, username: u.username, full_name: u.full_name, role: u.role, active: !!u.active,
+  perms: perms.permsOf(u), sections: String(u.sections || '').split(',').filter(Boolean).map(Number) });
 
 // ── الدخول ──
 const attempts = new Map(); // ip|user → {n, until}
@@ -192,9 +198,9 @@ const auth = wrap(async (req, res, next) => {
   try { uid = jwt.verify(req.cookies.sid || '', JWT_SECRET).uid; } catch { return fail(res, 401, 'لازم تسجّل دخول'); }
   const [[u]] = await pool.query('SELECT * FROM users WHERE id=?', [uid]);
   if (!u || !u.active) return fail(res, 401, 'لازم تسجّل دخول');
-  // حساب «ساعات العمل» بيشوف صفحة الساعات بس، وما بيوصل لأي اشي تاني بالنظام
-  if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
-    return fail(res, 403, 'هاد الحساب لصفحة ساعات العمل بس');
+  // حساب «صفحات محددة» (role = hours) بيوصل بس لساعات العمل والتقرير اليومي، وكل صفحة حسب الصلاحيات المعلّمة إله
+  if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|daily(\/|$)|orders\/[^/]+$|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
+    return fail(res, 403, 'هاد الحساب لصفحات محددة بس');
   req.user = u;
   next();
 });
@@ -378,10 +384,12 @@ app.get('/api/export.xlsx', auth, adminOnly, wrap(async (req, res) => {
 }));
 
 // ── إدارة المستخدمين (للمدير) ──
+const cleanSections = v => (Array.isArray(v) ? [...new Set(v.map(Number).filter(n => Number.isInteger(n) && n > 0))].join(',') : '');
 app.get('/api/users', auth, adminOnly, wrap(async (req, res) => {
   const [rows] = await pool.query(`SELECT u.*, (SELECT COUNT(*) FROM operations o WHERE o.user_id=u.id) AS ops_count
     FROM users u ORDER BY u.role, u.full_name`);
-  res.json({ users: rows.map(u => ({ ...publicUser(u), ops_count: u.ops_count })) });
+  const [secs] = await pool.query('SELECT id, name, active FROM daily_sections ORDER BY sort_order, id');
+  res.json({ users: rows.map(u => ({ ...publicUser(u), ops_count: u.ops_count })), perms: perms.PERMS, sections: secs });
 }));
 
 app.post('/api/users', auth, adminOnly, wrap(async (req, res) => {
@@ -389,12 +397,13 @@ app.post('/api/users', auth, adminOnly, wrap(async (req, res) => {
   const full_name = String(req.body.full_name || '').trim().slice(0, 100);
   const password = String(req.body.password || '');
   const role = ['admin', 'hours'].includes(req.body.role) ? req.body.role : 'supervisor';
+  const p = perms.cleanPerms(req.body.perms), sections = cleanSections(req.body.sections);
   if (!/^[A-Za-z0-9_.\-]{3,50}$/.test(username)) return fail(res, 400, 'اسم المستخدم: 3 أحرف أو أكثر، إنجليزي وأرقام بس');
   if (!full_name) return fail(res, 400, 'اكتب الاسم الكامل');
   if (password.length < 6) return fail(res, 400, 'كلمة السر لازم 6 أحرف أو أكثر');
   try {
-    const [r] = await pool.query('INSERT INTO users (username, full_name, password_hash, role) VALUES (?,?,?,?)',
-      [username, full_name, await bcrypt.hash(password, 10), role]);
+    const [r] = await pool.query('INSERT INTO users (username, full_name, password_hash, role, perms, sections) VALUES (?,?,?,?,?,?)',
+      [username, full_name, await bcrypt.hash(password, 10), role, p, sections]);
     res.status(201).json({ id: r.insertId });
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') return fail(res, 400, 'اسم المستخدم مستخدم قبل');
@@ -414,6 +423,8 @@ app.put('/api/users/:id', auth, adminOnly, wrap(async (req, res) => {
   }
   if (req.body.role !== undefined) set.role = ['admin', 'hours'].includes(req.body.role) ? req.body.role : 'supervisor';
   if (req.body.active !== undefined) set.active = req.body.active ? 1 : 0;
+  if (req.body.perms !== undefined) set.perms = perms.cleanPerms(req.body.perms);
+  if (req.body.sections !== undefined) set.sections = cleanSections(req.body.sections);
   if (req.body.password) {
     if (String(req.body.password).length < 6) return fail(res, 400, 'كلمة السر لازم 6 أحرف أو أكثر');
     set.password_hash = await bcrypt.hash(String(req.body.password), 10);
@@ -496,7 +507,31 @@ app.get('/api/stats/production', auth, adminOnly, wrap(async (req, res) => {
   res.json({ rows });
 }));
 
-hoursPage.routes(app, { pool, auth, wrap, fail });
+// ── تفاصيل أمر العمل: آخر اللي انسجّل لنفس الرقم، من العمليات (حمزة) أو ساعات العمل (أم محمد) ──
+// بيستعملها النموذجين عشان يتعبّوا لحالهم لما ينكتب رقم أمر عمل معروف
+const SPEC_KEYS = ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle'];
+app.get('/api/orders/:wo', auth, wrap(async (req, res) => {
+  const wo = String(req.params.wo || '').trim().slice(0, 30);
+  const cols = "product, unit, size, pieces, reinf, bottom, handle, created_at";
+  const [ops] = await pool.query(`SELECT ${cols}, '' customer, 'ops' src FROM operations WHERE work_order=? ORDER BY id DESC LIMIT 50`, [wo]);
+  const [hrs] = await pool.query(`SELECT ${cols}, customer, details, 'hours' src FROM work_hours WHERE work_order=? ORDER BY id DESC LIMIT 50`, [wo]);
+  const all = [...ops, ...hrs].sort((a, b) => b.created_at - a.created_at);
+  if (!all.length) return res.json({ found: false });
+  const withSpec = all.find(r => r.unit) || all[0];
+  const spec = Object.fromEntries(SPEC_KEYS.map(k => [k, LISTS[k].includes(withSpec[k]) ? withSpec[k] : '']));
+  res.json({
+    found: true, spec,
+    customer: (hrs.find(r => r.customer) || {}).customer || '',
+    // وصف المنتج: من نفس الصفحة أول، وإذا ما في من التانية
+    product_ops: (ops.find(r => r.product) || hrs.find(r => r.product) || {}).product || '',
+    product_hours: (hrs.find(r => r.product) || ops.find(r => r.product) || {}).product || '',
+    details: withSpec.src === 'hours' ? withSpec.details || '' : '', // من نفس السطر، عشان ما تختلف عن الاختيارات
+    units: [...new Set(all.map(r => r.unit).filter(Boolean))], // أكثر من وحدة = أمر فيه علبة وكيس
+  });
+}));
+
+hoursPage.routes(app, { pool, auth, wrap, fail, LISTS });
+dailyPage.routes(app, { pool, auth, wrap, fail, adminOnly });
 
 app.use('/api', (req, res) => fail(res, 404, 'مش موجود'));
 app.use((err, req, res, next) => {

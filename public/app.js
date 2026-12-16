@@ -1,7 +1,7 @@
 {
 const DEPTS = ['تجليد ذكور', 'تجليد إناث', 'تجاري'];
 const OPT = {
-  dept: DEPTS, unit: ['علبة', 'كيس'], pieces: ['قطعة', 'قطعتين'], reinf: ['مع تقوية', 'بدون تقوية'], handle: ['شبر', 'حبل', 'إيد كرفت', 'بدون يد'],
+  dept: DEPTS, unit: ['علبة', 'كيس'], pieces: ['قطعة', 'قطعتين'], reinf: ['مع تقوية', 'بدون تقوية'], handle: ['شبر', 'حبل عادي', 'حبل مبروم', 'حبل تربيط', 'كرفت يدوي', 'كرفت ماكينة', 'بدون يد'],
   bottom: ['عادي', 'قالب'], size: ['صغير جداً', 'صغير', 'وسط', 'كبير', 'كبير جداً'], mode: ['يدوي', 'ماكينة', 'يدوي + ماكينة'],
 };
 const $ = id => document.getElementById(id);
@@ -10,7 +10,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const pts = (team, workers) => (team > 0 && workers > 0 ? Math.round((6000 * workers) / team) / 100 : null);
 const teamOf = o => +o.team_output || Math.round(o.rate * o.workers * 100) / 100;
 
-let q = '', me = null, ops = [], users = [], filter = 'الكل', person = 'all', edit = null, F = {}, view = 'ops', uEdit = null, uRole = 'supervisor';
+let q = '', me = null, ops = [], users = [], permList = [], sectionList = [], filter = 'الكل', person = 'all', edit = null, F = {}, view = 'ops', uEdit = null, uRole = 'supervisor';
 
 const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'none'; void e.offsetWidth; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2600); };
 const isAdmin = () => me?.role === 'admin';
@@ -37,13 +37,16 @@ function showLogin() {
   setTimeout(() => $('lu').focus(), 50);
 }
 async function enterApp(user) {
-  if (user.role === 'hours') { location.href = 'hours.html'; return; } // حساب ساعات العمل بيشوف صفحته بس
+  const can = k => (user.perms || []).some(p => p.startsWith(k));
+  // حساب «صفحات محددة» بيروح لصفحته مباشرة
+  if (user.role === 'hours') { location.href = can('hours_') ? 'hours.html' : 'daily.html'; return; }
   me = user;
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('who').textContent = me.full_name + ' · ' + (isAdmin() ? 'مدير النظام' : 'مشرف');
   for (const e of document.querySelectorAll('.adm')) e.classList.toggle('hidden', !isAdmin());
-  // مشرف معطى صلاحية عرض ساعات العمل (HOURS_VIEWERS): بيطلعله زر «ساعات العمل»
-  if (!isAdmin()) api('hours/suggest').then(() => document.querySelector('#nav [data-v=hours]').classList.remove('hidden')).catch(() => {});
+  // أزرار الصفحات حسب الصلاحيات المعلّمة بصفحة المستخدمين
+  document.querySelector('#nav [data-v=hours]').classList.toggle('hidden', !can('hours_'));
+  document.querySelector('#nav [data-v=daily]').classList.toggle('hidden', !can('daily_'));
   setView('ops');
   await loadOps();
 }
@@ -70,6 +73,7 @@ $('nav').addEventListener('click', async e => {
   const v = b.dataset.v;
   if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
   if (v === 'hours') { location.href = 'hours.html'; return; }
+  if (v === 'daily') { location.href = 'daily.html'; return; }
   if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
   setView(v);
   if (v === 'users') loadUsers(); else if (v === 'stats') window.loadStats?.(); else loadOps();
@@ -84,7 +88,13 @@ async function loadOps() {
 for (const box of document.querySelectorAll('.chips[data-f]')) {
   const k = box.dataset.f;
   box.innerHTML = OPT[k].map(v => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join('');
-  box.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; F[k] = F[k] === b.dataset.v ? '' : b.dataset.v; syncForm(); });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return; F[k] = F[k] === b.dataset.v ? '' : b.dataset.v;
+    // تنبيه: أمر العمل مسجّل بوحدة تانية (نادر يكون فيه علبة وكيس مع بعض) — بس مسموح يغيّر
+    if (k === 'unit' && orderInfo && orderInfo.spec.unit && F.unit && F.unit !== orderInfo.spec.unit)
+      toast(`انتبه: أمر العمل ${$('wo').value.trim()} مسجّل «${orderInfo.spec.unit}». إذا فيه ${F.unit} كمان، كمّل عادي`);
+    syncForm();
+  });
 }
 function syncForm() {
   for (const box of document.querySelectorAll('.chips[data-f]')) for (const b of box.children) b.setAttribute('aria-pressed', F[box.dataset.f] === b.dataset.v);
@@ -104,9 +114,27 @@ for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('clic
   const v = Math.max(min, (parseFloat(i.value) || 0) + +b.dataset.d); i.value = v || ''; syncForm();
 });
 
+let orderInfo = null;
+// رقم أمر عمل معروف: المنتج والتصنيف والمقاس وتفاصيل الكيس بيتعبّوا لحالهم (كل عملية جديدة لنفس الأمر بتاخدهم)
+async function fillFromOrder() {
+  const wo = $('wo').value.trim();
+  orderInfo = null; $('woHint').textContent = '';
+  if (!wo) return;
+  let o; try { o = await api('orders/' + encodeURIComponent(wo)); } catch { return; }
+  if (wo !== $('wo').value.trim() || !o.found) return;
+  orderInfo = o;
+  if (edit) return; // التعديل: ما بنغيّر اشي، بس بنعرف الوحدة للتنبيه
+  if (!$('product').value.trim() && o.product_ops) $('product').value = o.product_ops;
+  for (const k of ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle']) if (o.spec[k]) F[k] = o.spec[k];
+  $('woHint').textContent = o.units.length > 1 ? `✓ تعبّت من أمر العمل. انتبه: هاد الأمر فيه ${o.units.join(' و')}، اختار الصح` : '✓ تعبّت من أمر العمل، وبتقدر تغيّرها';
+  syncForm();
+}
+$('wo').addEventListener('change', fillFromOrder);
+
 function openForm(op) {
-  edit = op ? op.id : null;
-  F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', pieces: op?.pieces || '', reinf: op?.reinf || '', handle: op?.handle || '', bottom: op?.bottom || '', size: OPT.size.includes(op?.size) ? op.size : '', mode: op?.mode || '' };
+  edit = op ? op.id : null; orderInfo = null; $('woHint').textContent = '';
+  // نوع يد قديم (حبل، إيد كرفت) ما بيطلع بالخيارات الجديدة: بينطلب اختيار نوع جديد عند التعديل
+  F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', pieces: op?.pieces || '', reinf: op?.reinf || '', handle: OPT.handle.includes(op?.handle) ? op.handle : '', bottom: op?.bottom || '', size: OPT.size.includes(op?.size) ? op.size : '', mode: op?.mode || '' };
   { const t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); $('opDate').max = t.toISOString().slice(0, 10); $('opDate').value = op?.op_date || $('opDate').max; }
   $('wo').value = op?.work_order || ''; $('name').value = op?.name || ''; $('product').value = op?.product || ''; $('notes').value = op?.notes || '';
   $('team').value = op ? teamOf(op) : ''; $('workers').value = op?.workers || '';
@@ -116,6 +144,7 @@ function openForm(op) {
   $('delBtn').hidden = !op;
   for (const f of document.querySelectorAll('.f.bad')) f.classList.remove('bad');
   syncForm(); $('over').classList.add('on'); $('over').scrollTop = 0;
+  if (op) fillFromOrder();
 }
 const closeForm = () => $('over').classList.remove('on');
 window.openOpForm = openForm; // صفحة التحليلات بتفتح نفس النموذج
@@ -185,16 +214,26 @@ $('list').addEventListener('click', e => {
 
 // ── المستخدمين (للمدير) ──
 async function loadUsers() {
-  try { users = (await api('users')).users; renderUsers(); }
+  try { const d = await api('users'); users = d.users; permList = d.perms; sectionList = d.sections; renderUsers(); }
   catch (err) { $('ulist').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
 }
 function renderUsers() {
   $('ulist').innerHTML = users.map((u, i) => `<div class="ucard" style="--i:${i}"><div>
-      <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${{ admin: 'مدير', hours: 'ساعات العمل' }[u.role] || 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
-      <div class="meta"><span dir="ltr">${esc(u.username)}</span><span>${u.ops_count} عملية</span></div></div>
+      <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${{ admin: 'مدير', hours: 'صفحات محددة' }[u.role] || 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
+      <div class="meta"><span dir="ltr">${esc(u.username)}</span>${u.role === 'hours' ? '' : `<span>${u.ops_count} عملية</span>`}</div>
+      ${u.role === 'admin' ? '' : `<div class="meta">${permList.filter(p => u.perms.includes(p.key)).map(p => `<span class="tag">${esc(p.label)}</span>`).join('') || '<span>بدون صفحات إضافية</span>'}</div>`}</div>
     <div class="ubtns"><button data-a="edit" data-id="${u.id}">تعديل</button>${u.id === me.id ? '' : `<button data-a="toggle" data-id="${u.id}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></div>`).join('');
 }
-function setRole(r) { uRole = r; for (const b of $('uRole').children) b.setAttribute('aria-pressed', b.dataset.r === r); }
+function setRole(r) {
+  uRole = r; for (const b of $('uRole').children) b.setAttribute('aria-pressed', b.dataset.r === r);
+  $('uPermsF').classList.toggle('hidden', r === 'admin'); // المدير عنده كل الصفحات
+}
+// مربعات الصلاحيات والأقسام
+function renderPermBoxes(u) {
+  $('uPerms').innerHTML = permList.map(p => `<label class="tick"><input type="checkbox" value="${p.key}" ${u?.perms.includes(p.key) ? 'checked' : ''}><span>${esc(p.label)}</span></label>`).join('');
+  $('uSecs').innerHTML = sectionList.filter(s => s.active).map(s => `<label class="tick"><input type="checkbox" value="${s.id}" ${u?.sections.includes(s.id) ? 'checked' : ''}><span>${esc(s.name)}</span></label>`).join('');
+}
+const ticked = box => [...$(box).querySelectorAll('input:checked')].map(i => i.value);
 $('uRole').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) setRole(b.dataset.r); });
 function openUser(u) {
   uEdit = u ? u.id : null;
@@ -203,7 +242,7 @@ function openUser(u) {
   $('uUserF').classList.toggle('hidden', !!u);
   $('uPassL').textContent = u ? 'كلمة سر جديدة (اتركها فاضية إذا ما بدك تغيّرها)' : 'كلمة السر';
   $('uRole').parentElement.classList.toggle('hidden', !!u && u.id === me.id);
-  setRole(u?.role || 'supervisor'); $('uMsg').textContent = '';
+  renderPermBoxes(u); setRole(u?.role || 'supervisor'); $('uMsg').textContent = '';
   $('uOver').classList.add('on');
 }
 $('addUser').onclick = () => openUser();
@@ -217,7 +256,7 @@ $('ulist').addEventListener('click', async e => {
 });
 $('uForm').addEventListener('submit', async e => {
   e.preventDefault(); $('uMsg').textContent = '';
-  const body = { full_name: $('uName').value, role: uRole };
+  const body = { full_name: $('uName').value, role: uRole, perms: ticked('uPerms'), sections: ticked('uSecs').map(Number) };
   if ($('uPass').value) body.password = $('uPass').value;
   if (!uEdit) { body.username = $('uUser').value; body.password = $('uPass').value; }
   if (uEdit === me.id) delete body.role;

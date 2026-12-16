@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>التقرير اليومي — المصنع الوطني</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;
+--acc:#c4472f;--accBg:#fbe7e3;--btn:#de5e49;--red:#b3261e;--ok:#2e7d4f;--okBg:#e3f2e8;--warn:#8a5a00;--warnBg:#fff3d6;--green:#c5e0b4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.5 Alexandria,Tahoma,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+b,strong,h1,h2,h3,th{font-weight:500}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:12px max(3vw,12px)}
+.top{max-width:1400px;margin:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top img{height:42px}
+h1{margin:0;font-size:24px;line-height:1.2;flex:1;white-space:nowrap}
+.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;white-space:nowrap;border:0}
+main{max-width:1400px;margin:auto;padding:14px max(3vw,10px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.seg{display:flex;background:#e6eaeb;border-radius:12px;padding:3px}
+.seg button{border:0;background:none;border-radius:10px;min-height:40px;padding:0 14px}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff;font-weight:500}
+.pill{border:2px solid var(--line);background:var(--card);border-radius:999px;min-height:42px;padding:0 16px}
+.pill[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn{border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:500;background:var(--btn);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.ok{background:var(--ok)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
+.btn.del{background:transparent;color:var(--red);border:2px solid var(--red)}
+.btn:disabled{opacity:.6}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{width:100%;border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;min-height:44px}
+.dnav{display:flex;gap:4px;align-items:center}
+.dnav input{width:auto}
+.dnav button{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);font-size:20px}
+.badge{display:inline-block;font-size:13px;border-radius:999px;padding:2px 10px;background:#eef1f2}
+.badge.submitted{background:var(--warnBg);color:var(--warn)}.badge.approved{background:var(--okBg);color:var(--ok)}
+.badge.WP{background:var(--warnBg);color:var(--warn)}.badge.FG{background:var(--okBg);color:var(--ok)}
+.badge.hi{background:#b3261e1c;color:var(--red)}
+.alert{background:var(--accBg);color:var(--acc);border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.alert .btn{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+.status{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end}
+.att{display:flex;gap:8px;align-items:flex-end}
+.att label{font-size:13px;color:var(--soft);display:block}
+.att input{width:80px;text-align:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;border-top:4px solid var(--band)}
+.kpis span{font-size:13px;color:var(--soft);display:block}
+.kpis strong{font-size:24px;display:block}
+.kpis small{font-size:12px;color:var(--soft)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+thead th{background:#eef1f2;color:var(--soft);font-size:13px;white-space:nowrap}
+td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300}
+.n{direction:ltr;text-align:end;white-space:nowrap}
+.cards{display:none}
+@media(max-width:760px){.wide-only{display:none}.cards{display:block}}
+.oc{border-top:1px solid var(--line);padding:12px 2px}
+.oc .h{display:flex;justify-content:space-between;gap:8px}
+.oc .q{font-size:20px;font-weight:500}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.mini div{background:#f1f3f4;border-radius:8px;padding:4px 8px;font-size:14px}
+.mini span{display:block;font-size:11px;color:var(--soft)}
+.empty{color:var(--soft);text-align:center;padding:24px}
+.over{position:fixed;inset:0;background:#0007;z-index:10;display:none;align-items:flex-end;justify-content:center}
+.over.on{display:flex}
+.sheet{background:var(--bg);width:min(860px,100%);max-height:94vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 16px}
+@media(min-width:700px){.over{align-items:center}.sheet{border-radius:20px}}
+.sheet h2{margin:0 0 10px;font-size:20px}
+.grid{display:grid;gap:10px;margin-bottom:10px}
+.g3{grid-template-columns:90px 1fr 1fr}.g2{grid-template-columns:1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:600px){.g3,.g2{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
+.fl{display:block;font-size:14px;font-weight:500;margin-bottom:3px}
+.fl small{font-weight:300;color:var(--soft)}
+.calc{background:#eef1f2;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.err{color:var(--red);min-height:22px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .hd{font-size:12px;color:var(--soft);text-align:center}
+.cal button{min-height:76px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:4px;text-align:start;display:flex;flex-direction:column;gap:2px;font-size:12px}
+.cal button.today{outline:2px solid var(--band)}
+.cal button:disabled{background:transparent;border-style:dashed;cursor:default;opacity:.6}
+.cal .d{font-weight:500;font-size:14px}
+.chipd{border-radius:6px;padding:1px 4px;background:#eef1f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chipd.submitted{background:var(--warnBg);color:var(--warn)}.chipd.approved{background:var(--okBg);color:var(--ok)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:12px;z-index:20;display:none}
+#login{max-width:400px;margin:30px auto}
+#login input{min-height:52px;font-size:18px}
+.secs .r{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <img src="logo_white.svg" alt="المصنع الوطني">
+  <h1>التقرير اليومي</h1>
+  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="toHours" hidden href="hours.html">ساعات العمل</a>
+  <button class="dl" id="secBtn" hidden>الأقسام</button>
+  <a class="dl" id="out" hidden href="#">خروج</a>
+</div></header>
+
+<main>
+  <form id="login" class="card" hidden>
+    <div style="margin-bottom:10px"><label class="fl" for="lu">اسم المستخدم</label><input type="text" id="lu" autocomplete="username" autocapitalize="none" dir="ltr"></div>
+    <div style="margin-bottom:10px"><label class="fl" for="lp">كلمة السر</label><input type="password" id="lp" autocomplete="current-password" dir="ltr" style="width:100%;border:2px solid var(--line);border-radius:10px;padding:6px 10px;min-height:52px"></div>
+    <button class="btn" style="width:100%">دخول</button>
+    <div class="err" id="lmsg"></div>
+  </form>
+
+  <div id="app" hidden>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="طريقة العرض">
+        <button type="button" data-view="day" aria-pressed="true">يوم</button><button type="button" data-view="cal" aria-pressed="false">تقويم</button><button type="button" data-view="sum" aria-pressed="false">ملخص فترة</button>
+      </div>
+      <div class="dnav" id="dnav"><button type="button" id="prev" aria-label="اليوم اللي قبل">›</button><input type="date" id="date"><button type="button" id="next" aria-label="اليوم اللي بعد">‹</button></div>
+    </div>
+    <div class="bar" id="secTabs" role="tablist" aria-label="القسم"></div>
+    <div id="pending"></div>
+
+    <section id="vDay">
+      <div class="card" id="status"></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="card" style="padding:0">
+        <div class="bar" style="padding:12px 14px 0;justify-content:space-between"><h2 style="margin:0;font-size:18px" id="opsTitle">العمليات</h2><button class="btn" id="addOp" hidden>+ إضافة عملية</button></div>
+        <div id="ops"></div>
+      </div>
+    </section>
+
+    <section id="vCal" hidden>
+      <div class="card">
+        <div class="bar" style="justify-content:space-between"><div class="dnav"><button type="button" id="mPrev" aria-label="الشهر اللي قبل">›</button><strong id="mName" style="min-width:140px;text-align:center"></strong><button type="button" id="mNext" aria-label="الشهر اللي بعد">‹</button></div>
+          <span style="font-size:13px;color:var(--soft)"><span class="chipd">مفتوح</span> <span class="chipd submitted">بانتظار الاعتماد</span> <span class="chipd approved">معتمد</span></span></div>
+        <div class="cal" id="cal"></div>
+      </div>
+    </section>
+
+    <section id="vSum" hidden>
+      <div class="card">
+        <div class="bar" style="align-items:flex-end">
+          <div><label class="fl" for="sFrom">من</label><input type="date" id="sFrom"></div>
+          <div><label class="fl" for="sTo">لحد</label><input type="date" id="sTo"></div>
+          <a class="btn ghost" id="exp" style="display:inline-flex;align-items:center;text-decoration:none">تنزيل Excel</a>
+        </div>
+        <p id="sInfo" style="color:var(--soft);font-size:14px;margin:0 0 8px"></p>
+        <div class="kpis" id="sKpis"></div>
+        <div class="tw" id="sum"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- نموذج العملية -->
+<div class="over" id="opOver"><form class="sheet" id="opForm" novalidate autocomplete="off">
+  <h2 id="opTitle">عملية جديدة</h2>
+  <div class="grid g3">
+    <div><label class="fl" for="f_shift">الشفت</label><input type="text" id="f_shift" list="l_shift" dir="ltr" style="text-align:center"></div>
+    <div><label class="fl" for="f_line">اسم الخط / الماكينة</label><input type="text" id="f_line" list="l_line"></div>
+    <div><label class="fl" for="f_job_no">رقم العمل</label><input type="text" id="f_job_no" dir="ltr"></div>
+  </div>
+  <div class="grid g2">
+    <div><label class="fl" for="f_product">اسم المنتج</label><input type="text" id="f_product" list="l_product"></div>
+    <div><label class="fl" for="f_operation">العملية <small>(مثال: تسكير قاعدة، تكعيب)</small></label><input type="text" id="f_operation" list="l_operation"></div>
+  </div>
+  <div class="grid g4">
+    <div><label class="fl" for="f_quantity">الكمية المنتجة</label><input type="text" id="f_quantity" inputmode="numeric" dir="ltr"></div>
+    <div><label class="fl" for="f_start_time">بدء العمل</label><input type="time" id="f_start_time" dir="ltr"></div>
+    <div><label class="fl" for="f_end_time">انهاء العمل</label><input type="time" id="f_end_time" dir="ltr"></div>
+    <div><label class="fl" for="f_downtime_min">مدة التوقف <small>(دقيقة)</small></label><input type="text" id="f_downtime_min" inputmode="numeric" dir="ltr"></div>
+  </div>
+  <div class="grid g4">
+    <div><label class="fl" for="f_waste_operational">تالف تشغيلي</label><input type="text" id="f_waste_operational" inputmode="numeric" dir="ltr"></div>
+    <div><label class="fl" for="f_waste_external">تالف خارجي <small>(مراحل سابقة)</small></label><input type="text" id="f_waste_external" inputmode="numeric" dir="ltr"></div>
+    <div><label class="fl" for="f_workers">عدد العمال <small>(رقم أو 2+4)</small></label><input type="text" id="f_workers" dir="ltr"></div>
+    <div><label class="fl" for="f_line_lead">مسؤول الخط</label><input type="text" id="f_line_lead" list="l_lead"></div>
+  </div>
+  <div class="grid g2">
+    <div><label class="fl" for="f_item_status">الحالة</label><select id="f_item_status"><option value="">—</option><option value="WP">WP · نصف مصنع</option><option value="FG">FG · جاهز</option></select></div>
+    <div><label class="fl" for="f_note">ملاحظات / NCMR</label><input type="text" id="f_note"></div>
+  </div>
+  <div class="calc" id="calc" aria-live="polite"></div>
+  <div class="err" id="opErr"></div>
+  <div class="row"><button type="button" class="btn ghost" id="opCancel">إلغاء</button><button type="button" class="btn ghost" id="opAgain">حفظ وإضافة عملية تانية</button><button class="btn" id="opSave">حفظ</button></div>
+</form></div>
+<datalist id="l_shift"></datalist><datalist id="l_line"></datalist><datalist id="l_product"></datalist><datalist id="l_operation"></datalist><datalist id="l_lead"></datalist>
+
+<!-- تأكيد / سبب الإرجاع -->
+<div class="over" id="cOver"><div class="sheet" style="max-width:460px">
+  <h2 id="cTitle"></h2><p id="cText" style="margin:0 0 10px"></p>
+  <div id="cReasonF" hidden><label class="fl" for="cReason">شو لازم يتعدّل؟ <small>(بتطلع للمدخل)</small></label><input type="text" id="cReason" maxlength="300"></div>
+  <div class="err" id="cErr"></div>
+  <div class="row"><button type="button" class="btn ghost" id="cNo">لا، ارجع</button><button type="button" class="btn" id="cYes"></button></div>
+</div></div>
+
+<!-- الأقسام (للمدير) -->
+<div class="over" id="sOver"><div class="sheet secs" style="max-width:520px">
+  <h2>أقسام التقرير اليومي</h2>
+  <div id="secList"></div>
+  <div class="r"><input type="text" id="secNew" placeholder="اسم قسم جديد"><button type="button" class="btn sm" id="secAdd">إضافة</button></div>
+  <div class="err" id="secErr"></div>
+  <div class="row"><button type="button" class="btn ghost" id="secClose">سكّر</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => (n == null ? '—' : Number(n).toLocaleString('en-US', { maximumFractionDigits: 1 }));
+const hm = m => (m == null ? '—' : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'));
+const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+const span = (a, z) => { const d = toMin(z) - toMin(a); return d > 0 ? d : d + 1440; };
+const isTime = t => /^\d{2}:\d{2}$/.test(t || '');
+const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const dname = d => { const [y, m, dd] = d.split('-').map(Number); return `${DAYS[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]} ${dd}/${m}/${y}`; };
+const shift = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const STATUS = { open: 'مفتوح للإدخال', submitted: 'بانتظار الاعتماد', approved: 'معتمد' };
+const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2800); };
+
+let me = null, today = '', sections = [], sec = null, view = 'day', date = '', month = '', D = null, sug = null, editing = null;
+const can = k => me.perms.includes(k);
+
+async function api(url, opt = {}) {
+  const r = await fetch('api/' + url, { method: opt.method || 'GET', credentials: 'same-origin',
+    headers: opt.body ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== 'login') { showLogin(); throw new Error(j.error || 'لازم تسجّل دخول'); }
+  if (!r.ok) throw new Error(j.error || 'صار خطأ');
+  return j;
+}
+function showLogin() { $('app').hidden = true; $('login').hidden = false; $('out').hidden = true; $('lu').focus(); }
+$('login').onsubmit = async e => {
+  e.preventDefault(); $('lmsg').textContent = '';
+  try { await api('login', { method: 'POST', body: { username: $('lu').value, password: $('lp').value } }); $('lp').value = ''; start(); }
+  catch (err) { $('lmsg').textContent = err.message; }
+};
+$('out').onclick = async e => { e.preventDefault(); await api('logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
+
+async function start() {
+  let j;
+  try { j = await api('daily/me'); } catch (err) { if (!$('login').hidden) return; document.querySelector('main').innerHTML = `<div class="card empty">${esc(err.message)}</div>`; return; }
+  me = j.user; today = j.today;
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false;
+  $('back').hidden = me.role === 'hours'; $('toHours').hidden = !j.hours; $('secBtn').hidden = me.role !== 'admin';
+  sections = await api('daily/sections');
+  if (!sections.length) { $('app').innerHTML = '<div class="card empty">ما في أقسام مفعّلة لحسابك. اطلب من المدير يعلّملك قسم.</div>'; return; }
+  const saved = +localStorage.getItem('daily_sec');
+  sec = sections.some(s => s.id === saved) ? saved : sections[0].id;
+  date = today; month = today.slice(0, 7);
+  $('sTo').value = today; $('sFrom').value = shift(today, -6); $('date').max = today; $('sTo').max = today;
+  renderTabs(); setView('day');
+}
+function renderTabs() {
+  $('secTabs').innerHTML = sections.map(s => `<button type="button" class="pill" role="tab" data-sec="${s.id}" aria-pressed="${s.id === sec}">${esc(s.name)}</button>`).join('');
+  $('secTabs').hidden = sections.length < 2;
+}
+$('secTabs').onclick = e => { const b = e.target.closest('[data-sec]'); if (!b) return; sec = +b.dataset.sec; localStorage.setItem('daily_sec', sec); renderTabs(); refresh(); };
+document.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); };
+function setView(v) {
+  view = v;
+  for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === v);
+  $('vDay').hidden = v !== 'day'; $('vCal').hidden = v !== 'cal'; $('vSum').hidden = v !== 'sum'; $('dnav').hidden = v !== 'day';
+  refresh();
+}
+const refresh = () => (view === 'day' ? loadDay() : view === 'cal' ? loadCal() : loadSum());
+const secName = () => sections.find(s => s.id === sec)?.name || '';
+
+// ── اليوم ──
+$('date').onchange = () => { if ($('date').value) { date = $('date').value; loadDay(); } };
+$('prev').onclick = () => { date = shift(date, -1); loadDay(); };
+$('next').onclick = () => { if (date < today) { date = shift(date, 1); loadDay(); } };
+async function loadDay() {
+  $('date').value = date; $('next').disabled = date >= today;
+  $('ops').innerHTML = '<div class="empty">جاري التحميل…</div>';
+  try {
+    [D, sug] = await Promise.all([api(`daily/day?date=${date}&section=${sec}`), api(`daily/suggest?section=${sec}`)]);
+  } catch (err) { $('ops').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+  renderDay(); loadPending();
+  const o = list => list.map(v => `<option value="${esc(v)}">`).join('');
+  $('l_shift').innerHTML = o(sug.shifts.length ? sug.shifts : ['A', 'B']); $('l_line').innerHTML = o(sug.lines);
+  $('l_operation').innerHTML = o(sug.operations); $('l_lead').innerHTML = o(sug.leads); $('l_product').innerHTML = o(sug.products.map(p => p.product));
+}
+async function loadPending() {
+  const p = await api('daily/pending').catch(() => null);
+  if (!p) return;
+  const items = [...(can('daily_approve') ? p.submitted.map(x => ({ ...x, k: 'بانتظار الاعتماد' })) : []),
+    ...(can('daily_edit') ? p.returned.map(x => ({ ...x, k: 'رجع للتعديل' })) : [])].filter(x => !(x.work_date === date && x.section_id === sec));
+  $('pending').innerHTML = items.length ? `<div class="alert"><b>أيام بدها انتباهك:</b>${items.map(x =>
+    `<button type="button" class="btn sm" data-go="${x.work_date}|${x.section_id}">${esc(x.section_name)} · ${dname(x.work_date)} · ${x.k}</button>`).join('')}</div>` : '';
+}
+$('pending').onclick = e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const [d, s] = b.dataset.go.split('|'); date = d; sec = +s; renderTabs(); setView('day');
+};
+function renderDay() {
+  const { day, can: c, rows, totals: t } = D;
+  $('status').innerHTML = `<div class="status"><div>
+      <div><span style="color:var(--soft);font-size:14px">${esc(secName())} · ${dname(date)} · </span><span class="badge ${day.status}">${STATUS[day.status]}</span></div>
+      ${day.status !== 'open' && day.submitted_by_name ? `<small style="color:var(--soft)">بعته ${esc(day.submitted_by_name)}</small>` : ''}
+      ${day.status === 'approved' && day.approved_by_name ? `<small style="color:var(--ok)"> · اعتمده ${esc(day.approved_by_name)}</small>` : ''}</div>
+    <div class="att"><div><label for="aP">الحضور</label><input type="text" id="aP" inputmode="numeric" value="${day.present ?? ''}" ${c.edit ? '' : 'disabled'}></div>
+      <div><label for="aA">الغياب</label><input type="text" id="aA" inputmode="numeric" value="${day.absent ?? ''}" ${c.edit ? '' : 'disabled'}></div>
+      ${c.edit ? '<button type="button" class="btn ghost sm" id="aSave" style="min-height:44px">حفظ الحضور</button>' : ''}</div></div>
+    ${day.status === 'open' && day.return_note ? `<div class="alert" style="margin:12px 0 0" role="alert"><b>رجع للتعديل:</b> ${esc(day.return_note)}</div>` : ''}
+    ${c.submit || c.approve || c.reopen ? `<div class="acts">${c.submit ? '<button type="button" class="btn" data-act="submit">إرسال للاعتماد</button>' : ''}
+      ${c.approve ? '<button type="button" class="btn ok" data-act="approve">✓ اعتماد اليوم</button>' : ''}
+      ${c.reopen ? '<button type="button" class="btn ghost" data-act="return">إرجاع للتعديل</button>' : ''}</div>` : ''}`;
+  $('kpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div>
+    <div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong></div>
+    <div><span>ساعات العمل الفعلية</span><strong dir="ltr" style="text-align:end">${hm(t.run_min)}</strong>${t.downtime_min ? `<small>توقف ${hm(t.downtime_min)}</small>` : ''}</div>
+    <div><span>مجموع التالف</span><strong>${fmt(t.waste_total)}</strong><small>تشغيلي ${fmt(t.waste_operational)} · خارجي ${fmt(t.waste_external)}</small></div>
+    <div><span>نسبة التالف</span><strong>${fmt(t.waste_pct)}%</strong><small>من (المنتج + التالف)</small></div>`;
+  $('opsTitle').textContent = `العمليات (${rows.length})`;
+  $('addOp').hidden = !c.edit;
+  if (!rows.length) { $('ops').innerHTML = `<div class="empty">ما في عمليات مسجّلة بهاد اليوم.${c.edit ? '<br>اضغط «+ إضافة عملية».' : ''}</div>`; return; }
+  const st = r => (r.item_status ? `<span class="badge ${r.item_status}">${r.item_status} · ${r.item_status === 'WP' ? 'نصف مصنع' : 'جاهز'}</span>` : '');
+  const btns = r => (c.edit ? `<button type="button" class="btn ghost sm" data-edit="${r.id}">تعديل</button> <button type="button" class="btn del sm" data-delop="${r.id}">حذف</button>` : '');
+  $('ops').innerHTML = `<div class="tw wide-only"><table><thead><tr><th>المنتج / العملية</th><th>الخط</th><th>الكمية</th><th>من – لحد</th><th>التشغيل</th><th>التوقف</th>
+      <th>الإنتاج/ساعة</th><th>تالف تشغيلي</th><th>تالف خارجي</th><th>نسبة التالف</th><th>العمال</th>${c.edit ? '<th></th>' : ''}</tr></thead><tbody>
+    ${rows.map(r => `<tr><th style="font-weight:300"><b>${esc(r.operation)}</b><small>${esc(r.product)}${r.job_no ? ' · #' + esc(r.job_no) : ''}</small>${r.note ? `<small>📝 ${esc(r.note)}</small>` : ''}</th>
+      <td>${esc(r.line ?? '—')}${r.shift ? `<small>شفت ${esc(r.shift)}</small>` : ''}${r.line_lead ? `<small>${esc(r.line_lead)}</small>` : ''}${st(r)}</td>
+      <td><b>${fmt(r.quantity)}</b></td><td class="n">${r.start_time ? r.start_time + '–' + r.end_time : '—'}</td><td class="n">${hm(r.run_min)}</td>
+      <td>${r.downtime_min ? r.downtime_min + ' د' : '—'}</td><td>${fmt(r.rate_per_hour)}</td><td>${fmt(r.waste_operational)}</td><td>${fmt(r.waste_external)}</td>
+      <td>${r.waste_total ? `<span class="badge ${r.waste_pct >= 3 ? 'hi' : ''}">${fmt(r.waste_pct)}%</span>` : '—'}</td><td class="n">${esc(r.workers ?? '—')}</td>
+      ${c.edit ? `<td style="white-space:nowrap">${btns(r)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+    <div class="cards" style="padding:0 12px">${rows.map(r => `<div class="oc"><div class="h"><div><b>${esc(r.operation)}</b>
+      <small style="display:block;color:var(--soft)">${[r.product, r.job_no && '#' + r.job_no, r.line, r.shift && 'شفت ' + r.shift, r.line_lead].filter(Boolean).map(esc).join(' · ')}</small>${st(r)}</div>
+      <div class="q">${fmt(r.quantity)}</div></div>
+      <div class="mini"><div><span>الوقت</span><bdi>${r.start_time ? r.start_time + '–' + r.end_time : '—'}</bdi></div><div><span>التشغيل</span><bdi>${hm(r.run_min)}</bdi></div>
+      <div><span>/ساعة</span>${fmt(r.rate_per_hour)}</div><div><span>تالف تشغيلي</span>${fmt(r.waste_operational)}</div><div><span>تالف خارجي</span>${fmt(r.waste_external)}</div>
+      <div><span>نسبة التالف</span>${fmt(r.waste_pct)}%</div></div>
+      ${r.workers || r.note ? `<small style="display:block;color:var(--soft);margin-top:6px">${[r.workers && 'العمال: ' + r.workers, r.note].filter(Boolean).map(esc).join(' · ')}</small>` : ''}
+      ${c.edit ? `<div style="margin-top:8px">${btns(r)}</div>` : ''}</div>`).join('')}</div>`;
+}
+$('status').addEventListener('click', async e => {
+  if (e.target.id === 'aSave') {
+    try { D = await api(`daily/day/${date}?section=${sec}`, { method: 'PUT', body: { present: $('aP').value, absent: $('aA').value, note: D.day.note } }); renderDay(); toast('انحفظ الحضور ✓'); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const b = e.target.closest('[data-act]'); if (b) confirmAct(b.dataset.act);
+});
+let act = null;
+function confirmAct(k) {
+  act = k; $('cErr').textContent = ''; $('cReason').value = ''; $('cReasonF').hidden = k !== 'return';
+  const n = D.rows.length;
+  $('cTitle').textContent = { submit: 'إرسال للاعتماد؟', approve: 'اعتماد التقرير؟', return: 'إرجاع اليوم للتعديل' }[k];
+  $('cText').textContent = { submit: `رح ينبعت تقرير ${secName()} ليوم ${dname(date)} (${n} عملية) للمعتمد، وما بيتعدّل إلا إذا رجع.`,
+    approve: `رح ينعتمد تقرير ${secName()} ليوم ${dname(date)} (${n} عملية) وينقفل للتعديل.`, return: 'المدخل رح يقدر يعدّل اليوم ويبعته من جديد.' }[k];
+  $('cYes').textContent = { submit: 'إرسال', approve: 'اعتماد', return: 'إرجاع' }[k];
+  $('cOver').classList.add('on'); if (k === 'return') $('cReason').focus();
+}
+$('cNo').onclick = () => $('cOver').classList.remove('on');
+$('cYes').onclick = async () => {
+  if (act === 'return' && !$('cReason').value.trim()) { $('cErr').textContent = 'اكتب شو لازم يتعدّل'; return; }
+  $('cYes').disabled = true;
+  try {
+    D = await api(`daily/day/${date}/${act}?section=${sec}`, { method: 'POST', body: act === 'return' ? { note: $('cReason').value } : {} });
+    $('cOver').classList.remove('on'); renderDay(); loadPending();
+    toast({ submit: 'انبعت للاعتماد ✓', approve: 'انعتمد ✓', return: 'رجع للتعديل' }[act]);
+  } catch (err) { $('cErr').textContent = err.message; }
+  $('cYes').disabled = false;
+};
+
+// ── نموذج العملية ──
+const FIELDS = ['shift', 'line', 'product', 'job_no', 'operation', 'quantity', 'start_time', 'end_time', 'downtime_min', 'waste_operational', 'waste_external', 'workers', 'line_lead', 'item_status', 'note'];
+const KEEP = ['shift', 'line', 'product', 'job_no', 'line_lead'];
+function openOp(row) {
+  editing = row ? row.id : null;
+  const last = D.rows[D.rows.length - 1];
+  for (const k of FIELDS) $('f_' + k).value = row ? (row[k] ?? '') : KEEP.includes(k) ? (last?.[k] ?? (k === 'shift' ? 'A' : '')) : '';
+  $('opTitle').textContent = row ? `تعديل «${row.operation}»` : `عملية جديدة · ${secName()} · ${dname(date)}`;
+  $('opAgain').hidden = !!row; $('opErr').textContent = ''; calc();
+  $('opOver').classList.add('on'); $('opOver').scrollTop = 0; $('f_operation').focus();
+}
+$('addOp').onclick = () => openOp();
+$('opCancel').onclick = () => $('opOver').classList.remove('on');
+$('ops').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-edit]'); if (ed) return openOp(D.rows.find(r => r.id === +ed.dataset.edit));
+  const del = e.target.closest('[data-delop]'); if (!del) return;
+  const r = D.rows.find(x => x.id === +del.dataset.delop);
+  if (!confirm(`تحذف «${r.operation}» (${r.product})؟`)) return;
+  try { await api('daily/entries/' + r.id, { method: 'DELETE' }); toast('انحذفت'); loadDay(); } catch (err) { toast(err.message); }
+});
+// منتج معروف: رقم العمل والخط بيتعبّوا لحالهم
+$('f_product').addEventListener('change', () => {
+  const p = sug?.products.find(x => x.product === $('f_product').value);
+  if (p) { if (p.job_no) $('f_job_no').value = p.job_no; if (p.line) $('f_line').value = p.line; }
+});
+for (const k of ['quantity', 'downtime_min', 'waste_operational', 'waste_external']) $('f_' + k).addEventListener('input', e => { e.target.value = e.target.value.replace(/[^\d]/g, ''); });
+$('opForm').addEventListener('input', calc);
+function calc() {
+  const a = $('f_start_time').value, z = $('f_end_time').value;
+  const qty = +$('f_quantity').value || 0, waste = (+$('f_waste_operational').value || 0) + (+$('f_waste_external').value || 0);
+  if (!isTime(a) || !isTime(z)) { $('calc').textContent = 'اكتب وقت البدء والانتهاء عشان تنحسب ساعات التشغيل ومعدل الإنتاج (اختياري إذا الوقت مش مسجّل).'; return; }
+  const dur = span(a, z), run = Math.max(0, dur - (+$('f_downtime_min').value || 0));
+  $('calc').innerHTML = `ساعات التشغيل <b dir="ltr">${hm(dur)}</b>${+$('f_downtime_min').value ? ` · بعد التوقف <b dir="ltr">${hm(run)}</b>` : ''}`
+    + (qty && run ? ` · الإنتاج <b>${fmt(qty / (run / 60))}</b> / ساعة` : '') + (waste ? ` · التالف <b>${fmt(waste)}</b> (${fmt(waste / (qty + waste) * 100)}%)` : '')
+    + (toMin(z) <= toMin(a) ? '<br><span style="color:var(--acc)">وقت الانتهاء قبل البدء: بينحسب إنه باليوم اللي بعده.</span>' : '');
+}
+async function saveOp(again) {
+  const body = Object.fromEntries(FIELDS.map(k => [k, $('f_' + k).value]));
+  body.work_date = date; body.section_id = sec;
+  $('opErr').textContent = ''; $('opSave').disabled = $('opAgain').disabled = true;
+  try {
+    await api(editing ? 'daily/entries/' + editing : 'daily/entries', { method: editing ? 'PUT' : 'POST', body });
+    toast(editing ? 'انحفظ التعديل ✓' : `انضافت «${body.operation.trim()}» ✓`);
+    await loadDay();
+    if (again) { for (const k of FIELDS) if (!KEEP.includes(k)) $('f_' + k).value = ''; calc(); $('f_operation').focus(); }
+    else $('opOver').classList.remove('on');
+  } catch (err) { $('opErr').textContent = err.message; }
+  $('opSave').disabled = $('opAgain').disabled = false;
+}
+$('opForm').onsubmit = e => { e.preventDefault(); saveOp(false); };
+$('opAgain').onclick = () => saveOp(true);
+
+// ── التقويم ──
+$('mPrev').onclick = () => { month = shift(month + '-01', -1).slice(0, 7); loadCal(); };
+$('mNext').onclick = () => { const n = shift(month + '-28', 5).slice(0, 7); if (n <= today.slice(0, 7)) { month = n; loadCal(); } };
+async function loadCal() {
+  const [y, m] = month.split('-').map(Number);
+  $('mName').textContent = `${MONTHS[m - 1]} ${y}`;
+  $('mNext').disabled = month >= today.slice(0, 7);
+  let data;
+  try { data = await api(`daily/calendar?month=${month}`); } catch (err) { $('cal').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+  const by = new Map();
+  for (const d of data.days) { if (!by.has(d.work_date)) by.set(d.work_date, []); by.get(d.work_date).push(d); }
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let html = DAYS.map(d => `<div class="hd">${d}</div>`).join('') + '<div></div>'.repeat(first);
+  for (let i = 1; i <= n; i++) {
+    const d = `${month}-${String(i).padStart(2, '0')}`, list = by.get(d) || [];
+    html += `<button type="button" data-day="${d}" class="${d === today ? 'today' : ''}" ${d > today ? 'disabled' : ''}><span class="d">${i}</span>
+      ${list.map(x => { const s = sections.find(z => z.id === x.section_id); return `<span class="chipd ${x.status}" title="${esc(s?.name)} · ${x.operations} عملية · ${STATUS[x.status]}" data-sec="${x.section_id}">${esc((s?.name || '').slice(0, 4))} ${x.operations}</span>`; }).join('')}</button>`;
+  }
+  $('cal').innerHTML = html;
+}
+$('cal').onclick = e => {
+  const b = e.target.closest('[data-day]'); if (!b || b.disabled) return;
+  const chip = e.target.closest('[data-sec]') || b.querySelector('[data-sec]');
+  if (chip) { sec = +chip.dataset.sec; localStorage.setItem('daily_sec', sec); renderTabs(); }
+  date = b.dataset.day; setView('day');
+};
+
+// ── ملخص الفترة ──
+$('sFrom').onchange = $('sTo').onchange = () => loadSum();
+async function loadSum() {
+  const q = `from=${$('sFrom').value}&to=${$('sTo').value}&section=${sec}`;
+  $('exp').href = 'api/daily/export.xlsx?' + q;
+  let s;
+  try { s = await api('daily/summary?' + q); } catch (err) { $('sum').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+  $('sInfo').textContent = `${secName()} · ${s.days.total} يوم مسجّل، منهم ${s.days.approved} معتمد`;
+  const t = s.totals;
+  $('sKpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div><div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong></div>
+    <div><span>ساعات العمل الفعلية</span><strong dir="ltr" style="text-align:end">${hm(t.run_min)}</strong></div>
+    <div><span>مجموع التالف</span><strong>${fmt(t.waste_total)}</strong><small>تشغيلي ${fmt(t.waste_operational)} · خارجي ${fmt(t.waste_external)}</small></div>
+    <div><span>نسبة التالف</span><strong>${fmt(t.waste_pct)}%</strong></div>`;
+  $('sum').innerHTML = !s.operations.length ? '<div class="empty">ما في عمليات بهاي الفترة</div>' : `<table><thead><tr><th>العملية</th><th>مرات</th><th>الكمية</th><th>ساعات التشغيل</th>
+    <th>الإنتاج/ساعة</th><th>تالف تشغيلي</th><th>تالف خارجي</th><th>نسبة التالف</th></tr></thead><tbody>${s.operations.map(o => `<tr><th>${esc(o.operation)}</th>
+    <td>${o.operations}</td><td><b>${fmt(o.quantity)}</b></td><td class="n">${hm(o.run_min)}</td><td>${fmt(o.rate_per_hour)}</td><td>${fmt(o.waste_operational)}</td>
+    <td>${fmt(o.waste_external)}</td><td>${fmt(o.waste_pct)}%</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ── الأقسام (للمدير) ──
+let allSecs = [];
+async function loadSecs(list) {
+  allSecs = list || await api('daily/sections?all=1');
+  $('secList').innerHTML = allSecs.map(s => `<div class="r"><input type="text" value="${esc(s.name)}" data-id="${s.id}">
+    <button type="button" class="btn ghost sm" data-ren="${s.id}">حفظ الاسم</button>
+    <button type="button" class="btn ghost sm" data-tog="${s.id}">${s.active ? 'إيقاف' : 'تفعيل'}</button></div>`).join('');
+}
+$('secBtn').onclick = () => { $('secErr').textContent = ''; loadSecs(); $('sOver').classList.add('on'); };
+$('secClose').onclick = async () => { $('sOver').classList.remove('on'); sections = await api('daily/sections'); if (!sections.some(s => s.id === sec)) sec = sections[0]?.id; renderTabs(); refresh(); };
+$('secAdd').onclick = async () => {
+  try { await loadSecs(await api('daily/sections', { method: 'POST', body: { name: $('secNew').value } })); $('secNew').value = ''; $('secErr').textContent = ''; }
+  catch (err) { $('secErr').textContent = err.message; }
+};
+$('secList').onclick = async e => {
+  const b = e.target.closest('[data-ren],[data-tog]'); if (!b) return;
+  const id = +(b.dataset.ren || b.dataset.tog), s = allSecs.find(x => x.id === id);
+  const body = b.dataset.ren ? { name: $('secList').querySelector(`input[data-id="${id}"]`).value } : { active: !s.active };
+  try { await loadSecs(await api('daily/sections/' + id, { method: 'PUT', body })); $('secErr').textContent = ''; toast('انحفظ ✓'); }
+  catch (err) { $('secErr').textContent = err.message; }
+};
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const o of document.querySelectorAll('.over')) o.classList.remove('on'); });
+start();
+</script>
+</body>
+</html>
