@@ -158,6 +158,12 @@ td small{display:block;color:var(--soft);font-size:13px}
     <div id="vKpi" hidden>
       <div class="legend" id="kpiLegend"></div>
       <div class="weeks" id="weeks"></div>
+      <div class="bar" id="rangeBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px">
+        <div><label class="l" for="kFrom" style="font-size:14px">من</label><input type="date" id="kFrom" style="min-height:42px;font-size:16px"></div>
+        <div><label class="l" for="kTo" style="font-size:14px">لحد</label><input type="date" id="kTo" style="min-height:42px;font-size:16px"></div>
+        <button type="button" class="chip" id="kGo" style="min-height:42px">عرض الفترة</button>
+        <span class="note" id="kInfo" style="margin:0"></span>
+      </div>
       <div class="sheetwrap"><table class="kpi"><thead><tr><th>الاسم</th><th>أيام</th><th>ساعات</th><th>الكمية (حصتها)</th><th>معدل الفرد / ساعة</th>
         <th>مقارنة بالمعدل</th><th>فوق</th><th>عند</th><th>تحت</th></tr></thead><tbody id="kpiBody"></tbody></table></div>
     </div>
@@ -368,7 +374,9 @@ $('tKpi').onclick = () => tab('kpi');
 let kpi = null, week = '';
 async function loadKpi() {
   $('kpiBody').innerHTML = '<tr><td colspan="9" class="empty">جاري التحميل…</td></tr>';
-  kpi = await api('api/hours/kpi');
+  const f = $('kFrom').value, t = $('kTo').value;
+  kpi = await api(week === 'range' && (f || t) ? `api/hours/kpi?from=${f}&to=${t}` : 'api/hours/kpi');
+  if (week === 'range' && !kpi.range) week = '';
   $('kpiLegend').innerHTML = legendHtml();
   if (!week && kpi.weeks.length) week = kpi.weeks[0].start;
   renderKpi();
@@ -376,12 +384,21 @@ async function loadKpi() {
 const dm = d => { const [, m, dd] = d.split('-'); return +dd + '/' + +m; };
 function renderKpi() {
   $('weeks').innerHTML = kpi.weeks.map(w => `<button type="button" data-w="${w.start}" aria-pressed="${week === w.start}">${dm(w.start)} – ${dm(w.end)}</button>`).join('')
-    + `<button type="button" data-w="all" aria-pressed="${week === 'all'}">كل الفترة</button>`;
-  const list = week === 'all' ? kpi.people : (kpi.weeks.find(w => w.start === week) || { people: [] }).people;
+    + `<button type="button" data-w="all" aria-pressed="${week === 'all'}">كل الفترة</button>`
+    + (kpi.range ? `<button type="button" data-w="range" aria-pressed="${week === 'range'}">فترة مختارة</button>` : '');
+  const list = week === 'all' ? kpi.people : week === 'range' ? (kpi.range?.people || []) : (kpi.weeks.find(w => w.start === week) || { people: [] }).people;
+  $('kInfo').textContent = week === 'range' && kpi.range ? `الفترة من ${kpi.range.from ? dm(kpi.range.from) : 'البداية'} لحد ${kpi.range.to ? dm(kpi.range.to) : 'اليوم'}` : '';
   $('kpiBody').innerHTML = list.map(p => `<tr><td class="l" style="background:${shade(p.diff)}">${esc(p.name)}</td><td>${p.days}</td><td>${p.hours}</td>
     <td>${Math.round(p.qty)}</td><td>${p.rate}</td><td style="background:${shade(p.diff)}" dir="ltr">${pct(p.diff)}</td>
     <td>${p.above || ''}</td><td>${p.at || ''}</td><td>${p.below || ''}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">ما في بيانات</td></tr>';
 }
+// فترة يختارها المدير
+$('kGo').onclick = async () => {
+  const f = $('kFrom').value, t = $('kTo').value;
+  if (!f && !t) return;
+  if (f && t && f > t) { $('kInfo').textContent = 'بداية الفترة بعد نهايتها'; return; }
+  kpi = await api(`api/hours/kpi?from=${f}&to=${t}`); week = 'range'; renderKpi();
+};
 $('weeks').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { week = b.dataset.w; renderKpi(); } };
 async function loadSheet() {
   const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(isAdmin ? ['معدل الفرد', 'مقارنة بالمعدل'] : []),

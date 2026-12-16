@@ -197,7 +197,9 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   // ومقارنته بمعدل الفرد لنفس أمر العمل (كل الأيام). وتقرير أسبوعي لكل عاملة.
   app.get('/api/hours/kpi', auth, (req, res, next) => req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'), wrap(async (req, res) => {
     const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
-    res.json(analyze(rows.map(shape)));
+    // فترة يختارها المدير (من / لحد). المعدل بيضل محسوب من كل أيام أمر العمل
+    const from = isDate(String(req.query.from || '')) ? req.query.from : null, to = isDate(String(req.query.to || '')) ? req.query.to : null;
+    res.json(analyze(rows.map(shape), { from, to }));
   }));
 
   // تنزيل الشيت بنفس شكل ملف Excel الأصلي بالضبط
@@ -301,7 +303,7 @@ function weekOf(date) {
   return t.toISOString().slice(0, 10);
 }
 
-function analyze(rows) {
+function analyze(rows, { from = null, to = null } = {}) {
   // معدل الفرد لكل أمر عمل = مجموع الكمية ÷ مجموع ساعات الأشخاص
   const bench = new Map();
   const usable = rows.filter(r => r.qty > 0 && r.minutes > 0);
@@ -321,9 +323,11 @@ function analyze(rows) {
     for (const nm of names) {
       const key = personKey(nm);
       const sp = spell.get(key) || new Map(); sp.set(nm, (sp.get(nm) || 0) + 1); spell.set(key, sp);
-      const p = people.get(key) || { weeks: new Map(), all: { hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set() } };
-      const w = p.weeks.get(week) || { hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set() };
-      for (const t of [w, p.all]) {
+      const blank = () => ({ hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set() });
+      const p = people.get(key) || { weeks: new Map(), all: blank(), range: blank() };
+      const w = p.weeks.get(week) || blank();
+      const inRange = (from || to) && (!from || r.date >= from) && (!to || r.date <= to);
+      for (const t of inRange ? [w, p.all, p.range] : [w, p.all]) {
         t.hours += hours; t.qty += r.qty / n; t.expected += (avg || per) * hours; t[band(diff)]++; t.days.add(r.date);
       }
       p.weeks.set(week, w); people.set(key, p);
@@ -336,10 +340,11 @@ function analyze(rows) {
       above: t.above, at: t.at, below: t.below, days: t.days.size };
   };
   const weeks = new Map();
-  const overall = [];
+  const overall = [], ranged = [];
   for (const [key, p] of people) {
     const name = nameOf(key);
     overall.push(fin(p.all, name));
+    if (p.range.hours) ranged.push(fin(p.range, name));
     for (const [wk, t] of p.weeks) { if (!weeks.has(wk)) weeks.set(wk, []); weeks.get(wk).push(fin(t, name)); }
   }
   const byDiff = (a, b) => b.diff - a.diff;
@@ -347,6 +352,7 @@ function analyze(rows) {
     band: BAND,
     rows: out,
     people: overall.sort(byDiff),
+    range: from || to ? { from, to, people: ranged.sort(byDiff) } : null,
     weeks: [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([start, list]) => {
       const e = new Date(start + 'T00:00:00Z'); e.setUTCDate(e.getUTCDate() + 6);
       return { start, end: e.toISOString().slice(0, 10), people: list.sort(byDiff) };
