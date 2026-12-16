@@ -88,7 +88,13 @@ async function loadOps() {
 for (const box of document.querySelectorAll('.chips[data-f]')) {
   const k = box.dataset.f;
   box.innerHTML = OPT[k].map(v => `<button type="button" class="chip" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join('');
-  box.addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; F[k] = F[k] === b.dataset.v ? '' : b.dataset.v; syncForm(); });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return; F[k] = F[k] === b.dataset.v ? '' : b.dataset.v;
+    // تنبيه: أمر العمل مسجّل بوحدة تانية (نادر يكون فيه علبة وكيس مع بعض) — بس مسموح يغيّر
+    if (k === 'unit' && orderInfo && orderInfo.spec.unit && F.unit && F.unit !== orderInfo.spec.unit)
+      toast(`انتبه: أمر العمل ${$('wo').value.trim()} مسجّل «${orderInfo.spec.unit}». إذا فيه ${F.unit} كمان، كمّل عادي`);
+    syncForm();
+  });
 }
 function syncForm() {
   for (const box of document.querySelectorAll('.chips[data-f]')) for (const b of box.children) b.setAttribute('aria-pressed', F[box.dataset.f] === b.dataset.v);
@@ -108,8 +114,25 @@ for (const b of document.querySelectorAll('[data-st]')) b.addEventListener('clic
   const v = Math.max(min, (parseFloat(i.value) || 0) + +b.dataset.d); i.value = v || ''; syncForm();
 });
 
+let orderInfo = null;
+// رقم أمر عمل معروف: المنتج والتصنيف والمقاس وتفاصيل الكيس بيتعبّوا لحالهم (كل عملية جديدة لنفس الأمر بتاخدهم)
+async function fillFromOrder() {
+  const wo = $('wo').value.trim();
+  orderInfo = null; $('woHint').textContent = '';
+  if (!wo) return;
+  let o; try { o = await api('orders/' + encodeURIComponent(wo)); } catch { return; }
+  if (wo !== $('wo').value.trim() || !o.found) return;
+  orderInfo = o;
+  if (edit) return; // التعديل: ما بنغيّر اشي، بس بنعرف الوحدة للتنبيه
+  if (!$('product').value.trim() && o.product_ops) $('product').value = o.product_ops;
+  for (const k of ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle']) if (o.spec[k]) F[k] = o.spec[k];
+  $('woHint').textContent = o.units.length > 1 ? `✓ تعبّت من أمر العمل. انتبه: هاد الأمر فيه ${o.units.join(' و')}، اختار الصح` : '✓ تعبّت من أمر العمل، وبتقدر تغيّرها';
+  syncForm();
+}
+$('wo').addEventListener('change', fillFromOrder);
+
 function openForm(op) {
-  edit = op ? op.id : null;
+  edit = op ? op.id : null; orderInfo = null; $('woHint').textContent = '';
   // نوع يد قديم (حبل، إيد كرفت) ما بيطلع بالخيارات الجديدة: بينطلب اختيار نوع جديد عند التعديل
   F = { dept: op?.dept || (DEPTS.includes(filter) ? filter : ''), unit: op?.unit || '', pieces: op?.pieces || '', reinf: op?.reinf || '', handle: OPT.handle.includes(op?.handle) ? op.handle : '', bottom: op?.bottom || '', size: OPT.size.includes(op?.size) ? op.size : '', mode: op?.mode || '' };
   { const t = new Date(); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); $('opDate').max = t.toISOString().slice(0, 10); $('opDate').value = op?.op_date || $('opDate').max; }
@@ -121,6 +144,7 @@ function openForm(op) {
   $('delBtn').hidden = !op;
   for (const f of document.querySelectorAll('.f.bad')) f.classList.remove('bad');
   syncForm(); $('over').classList.add('on'); $('over').scrollTop = 0;
+  if (op) fillFromOrder();
 }
 const closeForm = () => $('over').classList.remove('on');
 window.openOpForm = openForm; // صفحة التحليلات بتفتح نفس النموذج

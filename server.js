@@ -199,7 +199,7 @@ const auth = wrap(async (req, res, next) => {
   const [[u]] = await pool.query('SELECT * FROM users WHERE id=?', [uid]);
   if (!u || !u.active) return fail(res, 401, 'لازم تسجّل دخول');
   // حساب «صفحات محددة» (role = hours) بيوصل بس لساعات العمل والتقرير اليومي، وكل صفحة حسب الصلاحيات المعلّمة إله
-  if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|daily(\/|$)|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
+  if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|daily(\/|$)|orders\/[^/]+$|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
     return fail(res, 403, 'هاد الحساب لصفحات محددة بس');
   req.user = u;
   next();
@@ -505,6 +505,29 @@ app.get('/api/stats/production', auth, adminOnly, wrap(async (req, res) => {
   const [rows] = await pool.query(`SELECT DATE_FORMAT(work_date,'%Y-%m-%d') AS work_date, dept, work_order, name, unit, qty, workers, hours, ppu
     FROM production_log ORDER BY work_date`);
   res.json({ rows });
+}));
+
+// ── تفاصيل أمر العمل: آخر اللي انسجّل لنفس الرقم، من العمليات (حمزة) أو ساعات العمل (أم محمد) ──
+// بيستعملها النموذجين عشان يتعبّوا لحالهم لما ينكتب رقم أمر عمل معروف
+const SPEC_KEYS = ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle'];
+app.get('/api/orders/:wo', auth, wrap(async (req, res) => {
+  const wo = String(req.params.wo || '').trim().slice(0, 30);
+  const cols = "product, unit, size, pieces, reinf, bottom, handle, created_at";
+  const [ops] = await pool.query(`SELECT ${cols}, '' customer, 'ops' src FROM operations WHERE work_order=? ORDER BY id DESC LIMIT 50`, [wo]);
+  const [hrs] = await pool.query(`SELECT ${cols}, customer, details, 'hours' src FROM work_hours WHERE work_order=? ORDER BY id DESC LIMIT 50`, [wo]);
+  const all = [...ops, ...hrs].sort((a, b) => b.created_at - a.created_at);
+  if (!all.length) return res.json({ found: false });
+  const withSpec = all.find(r => r.unit) || all[0];
+  const spec = Object.fromEntries(SPEC_KEYS.map(k => [k, LISTS[k].includes(withSpec[k]) ? withSpec[k] : '']));
+  res.json({
+    found: true, spec,
+    customer: (hrs.find(r => r.customer) || {}).customer || '',
+    // وصف المنتج: من نفس الصفحة أول، وإذا ما في من التانية
+    product_ops: (ops.find(r => r.product) || hrs.find(r => r.product) || {}).product || '',
+    product_hours: (hrs.find(r => r.product) || ops.find(r => r.product) || {}).product || '',
+    details: withSpec.src === 'hours' ? withSpec.details || '' : '', // من نفس السطر، عشان ما تختلف عن الاختيارات
+    units: [...new Set(all.map(r => r.unit).filter(Boolean))], // أكثر من وحدة = أمر فيه علبة وكيس
+  });
 }));
 
 hoursPage.routes(app, { pool, auth, wrap, fail, LISTS });
