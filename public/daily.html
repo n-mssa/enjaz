@@ -431,7 +431,7 @@ async function loadCal() {
   $('mName').textContent = `${MONTHS[m - 1]} ${y}`;
   $('mNext').disabled = month >= today.slice(0, 7);
   let data;
-  try { data = await api(`daily/calendar?month=${month}`); } catch (err) { $('cal').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+  try { data = await api(`daily/calendar?month=${month}&section=${sec}`); } catch (err) { $('cal').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
   const by = new Map();
   for (const d of data.days) { if (!by.has(d.work_date)) by.set(d.work_date, []); by.get(d.work_date).push(d); }
   const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
