@@ -172,6 +172,10 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 .badge{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--chip)}
 .badge.ad{background:var(--accBg);color:var(--acc)}
 .badge.off{background:#b3261e22;color:var(--red)}
+.tick{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer;min-height:50px;user-select:none;margin-bottom:8px;background:var(--card)}
+.tick input{width:24px;height:24px;accent-color:var(--acc);flex:none;margin:0}
+.tick:has(input:checked){border-color:var(--acc);background:var(--accBg)}
+.ucard .meta .tag{font-size:12px}
 .ubtns{display:flex;gap:6px;flex-wrap:wrap}
 .ubtns button{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;padding:0 12px;font-size:14px}
 .ulist{display:grid;gap:10px}
@@ -296,7 +300,8 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
     <nav class="nav" id="nav">
       <button data-v="ops" aria-current="true">العمليات</button>
       <button data-v="stats" class="adm">التحليلات</button>
-      <button data-v="hours" class="adm">ساعات العمل</button>
+      <button data-v="hours" class="hidden">ساعات العمل</button>
+      <button data-v="daily" class="hidden">التقرير اليومي</button>
       <button data-v="users" class="adm">المستخدمين</button>
       <button data-v="pw">تغيير كلمة السر</button>
       <button data-v="out">خروج</button>
@@ -376,7 +381,10 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
   <div class="f" id="uUserF"><label for="uUser">اسم المستخدم <small>(إنجليزي، للدخول)</small></label><input type="text" id="uUser" dir="ltr" autocapitalize="off" spellcheck="false"></div>
   <div class="f"><label for="uPass" id="uPassL">كلمة السر</label><input type="password" id="uPass" dir="ltr" autocomplete="new-password"></div>
   <div class="f"><div class="lb">الصلاحية</div><div class="chips" id="uRole">
-    <button type="button" class="chip" data-r="supervisor">مشرف</button><button type="button" class="chip" data-r="admin">مدير</button><button type="button" class="chip" data-r="hours">ساعات العمل بس</button></div></div>
+    <button type="button" class="chip" data-r="supervisor">مشرف</button><button type="button" class="chip" data-r="admin">مدير</button><button type="button" class="chip" data-r="hours">صفحات محددة بس</button></div>
+    <div class="hint">المشرف بيشوف صفحة العمليات. «صفحات محددة بس» ما بيشوف العمليات، بس الصفحات المعلّمة تحت.</div></div>
+  <div class="f" id="uPermsF"><div class="lb">الصفحات المسموحة</div><div id="uPerms"></div>
+    <div class="lb" style="margin-top:14px">أقسام التقرير اليومي <small>(بدون تعليم = كل الأقسام)</small></div><div id="uSecs"></div></div>
   <div class="msg" id="uMsg"></div>
   <div class="live"><div></div><div class="row"><button type="button" class="btn ghost" id="uCancel">إلغاء</button><button class="btn save">حفظ</button></div></div>
 </form></div>

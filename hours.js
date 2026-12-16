@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const ExcelJS = require('exceljs');
+const perms = require('./perms');
 
 const BREAKS = { lunch: 30, prayer: 20, evening: 10 }; // بالدقايق، نفس اللي بالواجهة
 const DAYS = ['الاحد', 'الاثنين', 'الثلاثاء', 'الاربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -45,6 +46,13 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     PRIMARY KEY (work_date, work_order)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
+  // ترقية: تفاصيل المنتج اللي بتختارها أم محمد (كيس/علبة، الحجم، القطع، اليد…) — أعمدة جديدة فاضية، ما بتغيّر أي سطر
+  for (const [col, def] of SPEC_COLS) {
+    const [[{ c }]] = await pool.query(`SELECT COUNT(*) c FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='work_hours' AND COLUMN_NAME=?`, [col]);
+    if (c === 0) await pool.query(`ALTER TABLE work_hours ADD COLUMN ${col} ${def}`);
+  }
+
   // أول تشغيل بس: بنقل بيانات الشيت القديم (28/11 لحد 14/12) من hours-import.json
   const file = path.join(__dirname, 'hours-import.json');
   const [[{ n }]] = await pool.query('SELECT COUNT(*) n FROM work_hours');
@@ -72,24 +80,33 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
   if (HOURS_USER && HOURS_PASS) {
     const [[u]] = await pool.query('SELECT id FROM users WHERE username=?', [HOURS_USER]);
     if (!u) {
-      await pool.query('INSERT INTO users (username, full_name, password_hash, role) VALUES (?,?,?,?)',
+      const [x] = await pool.query('INSERT INTO users (username, full_name, password_hash, role) VALUES (?,?,?,?)',
         [HOURS_USER, HOURS_NAME, await bcrypt.hash(HOURS_PASS, 10), 'hours']);
+      // إذا عمود الصلاحيات موجود: بيعطيه صلاحيات ساعات العمل والتقرير اليومي (بتتعدّل من صفحة المستخدمين)
+      await pool.query("UPDATE users SET perms='hours_edit,hours_view,daily_edit,daily_view' WHERE id=?", [x.insertId]).catch(() => {});
       console.log(`✓ انعمل حساب ساعات العمل: ${HOURS_USER}`);
     }
   }
 }
 
+// تفاصيل المنتج: نفس خيارات نموذج العمليات (القوائم من server.js)
+const SPEC = ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle'];
+const BAG_ONLY = ['pieces', 'reinf', 'bottom', 'handle'];
+const SPEC_COLS = [...SPEC.map(k => [k, "VARCHAR(30) NOT NULL DEFAULT ''"]), ['details', "VARCHAR(255) NOT NULL DEFAULT ''"]];
+
 const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T00:00:00Z'));
 const s = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-function clean(b) {
+function clean(b, LISTS) {
   const r = {
     work_date: s(b.date, 10), work_order: s(b.work_order, 30), customer: s(b.customer, 150), product: s(b.product, 200),
     name: s(b.name, 100), start_time: s(b.start, 5), end_time: s(b.end, 5),
     lunch: b.lunch ? 1 : 0, prayer: b.prayer ? 1 : 0, evening: b.evening ? 1 : 0,
-    qty: b.qty === '' || b.qty == null ? null : Number(b.qty),
+    qty: b.qty === '' || b.qty == null ? null : Number(b.qty), details: s(b.details, 255),
   };
+  for (const k of SPEC) r[k] = LISTS[k].includes(b[k]) ? b[k] : '';
+  if (r.unit !== 'كيس') for (const k of BAG_ONLY) r[k] = '';
   if (!isDate(r.work_date)) return 'التاريخ مش صحيح';
   if (!r.work_order) return 'اكتب رقم أمر العمل';
   if (!r.name) return 'اكتب اسم العاملة';
@@ -104,22 +121,22 @@ function clean(b) {
 }
 
 const ROW_SQL = `SELECT id, DATE_FORMAT(work_date,'%Y-%m-%d') date, work_order, customer, product, name,
-  TIME_FORMAT(start_time,'%H:%i') start, TIME_FORMAT(end_time,'%H:%i') end, lunch, prayer, evening, minutes, qty, imported
+  TIME_FORMAT(start_time,'%H:%i') start, TIME_FORMAT(end_time,'%H:%i') end, lunch, prayer, evening, minutes, qty, imported,
+  unit, size, pieces, reinf, bottom, handle, details
   FROM work_hours`;
 const shape = r => ({ ...r, lunch: !!r.lunch, prayer: !!r.prayer, evening: !!r.evening, imported: !!r.imported,
   qty: r.qty == null ? null : Number(r.qty) });
 
-function routes(app, { pool, auth, wrap, fail }) {
-  // المدير وحساب الساعات بس
-  // HOURS_VIEWERS بملف .env: أسماء مستخدمين (مفصولة بفاصلة) بيشوفوا «عرض» وتنزيل الشيت بس، بدون تسجيل أو تعديل
-  const viewers = String(process.env.HOURS_VIEWERS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-  const canEdit = u => ['admin', 'hours'].includes(u.role);
-  const canView = u => canEdit(u) || viewers.includes(String(u.username).toLowerCase());
-  const deny = res => fail(res, 403, 'هاي الصفحة لحساب ساعات العمل والمدير بس');
+function routes(app, { pool, auth, wrap, fail, LISTS }) {
+  // الصلاحيات من صفحة المستخدمين: «تسجيل» بيسجّل ويحذف، «عرض» بيشوف الشيت وبينزّله بس. المدير عنده الكل.
+  const canEdit = u => perms.has(u, 'hours_edit');
+  const canView = u => perms.has(u, 'hours_edit', 'hours_view');
+  const deny = res => fail(res, 403, 'ما عندك صلاحية على صفحة ساعات العمل');
   const READ_ONLY = new Set(['/all', '/suggest', '/export.xlsx']);
   const allowed = (req, res, next) => {
     if (canEdit(req.user)) return next();
     if (canView(req.user) && req.method === 'GET' && READ_ONLY.has(req.path.replace(/^\/api\/hours/, ''))) return next();
+    if (req.user.role === 'admin') return next();
     deny(res);
   };
   const g = (m, url, fn) => app[m]('/api/hours' + url, auth, allowed, wrap(fn));
@@ -142,14 +159,18 @@ function routes(app, { pool, auth, wrap, fail }) {
   // اقتراحات: الأسماء، وأوامر العمل مع اسم الزبون ووصف المنتج (آخر قيمة لكل أمر)
   g('get', '/suggest', async (req, res) => {
     const [nm] = await pool.query('SELECT DISTINCT name FROM work_hours WHERE imported=0');
-    const [os] = await pool.query(`SELECT w.work_order, w.customer, w.product FROM work_hours w
+    const [os] = await pool.query(`SELECT w.work_order, w.customer, w.product, w.details, ${SPEC.map(k => 'w.' + k).join(', ')} FROM work_hours w
       JOIN (SELECT work_order, MAX(id) id FROM work_hours GROUP BY work_order) l ON l.id=w.id`);
     const names = [...new Set([...SEED_NAMES, ...nm.map(x => x.name)])].sort((a, b) => a.localeCompare(b, 'ar'));
-    res.json({ names, orders: Object.fromEntries(os.map(o => [o.work_order, { customer: o.customer, product: o.product }])), role: req.user.role, viewOnly: !canEdit(req.user) });
+    const orders = Object.fromEntries(os.map(o => [o.work_order, { customer: o.customer, product: o.product, details: o.details,
+      spec: Object.fromEntries(SPEC.map(k => [k, o[k]])) }]));
+    const lists = Object.fromEntries(SPEC.map(k => [k, LISTS[k]]));
+    res.json({ names, orders, lists, role: req.user.role, viewOnly: !canEdit(req.user), admin: req.user.role === 'admin',
+      daily: perms.has(req.user, 'daily_view', 'daily_edit', 'daily_approve') });
   });
 
   g('post', '', async (req, res) => {
-    const r = clean(req.body);
+    const r = clean(req.body, LISTS);
     if (typeof r === 'string') return fail(res, 400, r);
     const [x] = await pool.query('INSERT INTO work_hours SET ?', { ...r, user_id: req.user.id });
     const [[row]] = await pool.query(ROW_SQL + ' WHERE id=?', [x.insertId]);
@@ -171,6 +192,14 @@ function routes(app, { pool, auth, wrap, fail }) {
     res.json({ ok: true });
   });
 
+  // ── أداء العاملات (للمدير بس) ──
+  // كل سطر: معدل الفرد = الكمية ÷ عدد الأسماء (الـ + بتفصل بين الأشخاص) ÷ الساعات،
+  // ومقارنته بمعدل الفرد لنفس أمر العمل (كل الأيام). وتقرير أسبوعي لكل عاملة.
+  app.get('/api/hours/kpi', auth, (req, res, next) => req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'), wrap(async (req, res) => {
+    const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
+    res.json(analyze(rows.map(shape)));
+  }));
+
   // تنزيل الشيت بنفس شكل ملف Excel الأصلي بالضبط
   g('get', '/export.xlsx', async (req, res) => {
     const [all] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
@@ -179,10 +208,10 @@ function routes(app, { pool, auth, wrap, fail }) {
 
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Sheet1', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
-    const widths = { A: 15.86, B: 9, C: 17.29, D: 14.86, E: 13.43, F: 13.29, G: 14.86, H: 8.43, I: 11.86, J: 13, K: 15.71, L: 44.43, M: 17.86 };
+    const widths = { A: 15.86, B: 9, C: 17.29, D: 14.86, E: 13.43, F: 13.29, G: 14.86, H: 8.43, I: 11.86, J: 13, K: 15.71, L: 44.43, M: 17.86, N: 40 };
     for (const [k, w] of Object.entries(widths)) ws.getColumn(k).width = w;
     const head = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', null, 'معدل الانتاج / عامل',
-      'عدد العمال', 'مجموع الانتاج ', 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'الملاحظات'];
+      'عدد العمال', 'مجموع الانتاج ', 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'الملاحظات', 'تفاصيل المنتج'];
     const thin = { style: 'thin' }, med = { style: 'medium' };
     const center = { horizontal: 'center', vertical: 'middle', wrapText: true };
     const h = ws.getRow(1);
@@ -222,7 +251,7 @@ function routes(app, { pool, auth, wrap, fail }) {
           row.getCell('E').value = r.qty;
           row.getCell('F').value = { formula: `(D${n}-(INT(D${n})))*24` }; // نفس معادلات الشيت
           row.getCell('G').value = { formula: `E${n}/F${n}` };
-          for (const k of 'ABCDEFGHIJKLM') style(row.getCell(k), { D: 'h:mm', E: '0.00', F: '0.000' }[k]);
+          for (const k of 'ABCDEFGHIJKLMN') style(row.getCell(k), { D: 'h:mm', E: '0.00', F: '0.000' }[k]);
           row.height = 18;
           n++;
         }
@@ -233,8 +262,9 @@ function routes(app, { pool, auth, wrap, fail }) {
         top.getCell('K').value = last.customer || null;
         top.getCell('L').value = last.product || null;
         top.getCell('M').value = notes[d.date + '|' + gr.wo] || null;
+        top.getCell('N').value = last.details || null;
         top.getCell('H').numFmt = '0';
-        if (gEnd > gStart) for (const k of 'HIJKLM') ws.mergeCells(`${k}${gStart}:${k}${gEnd}`);
+        if (gEnd > gStart) for (const k of 'HIJKLMN') ws.mergeCells(`${k}${gStart}:${k}${gEnd}`);
       }
       const dayEnd = n - 1;
       const [y, m, dd] = d.date.split('-').map(Number);
@@ -254,4 +284,74 @@ function routes(app, { pool, auth, wrap, fail }) {
   });
 }
 
-module.exports = { init, routes };
+// ── تحليل الأداء ──
+// «نور+عطية» = شخصين. اسم بدون + = شخص واحد حتى لو فيه أكثر من كلمة.
+const splitNames = name => String(name).split('+').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+// توحيد الكتابة عشان «فاطمة/فاطمه» و«اسماء/اسما» يحسبوا نفس الشخص
+const personKey = n => n.replace(/\u0640/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+  .replace(/ء$/, '').replace(/ء(?= )/g, '').replace(/\s+/g, ' ').trim();
+const BAND = 0.05; // ±5% = عند المعدل
+const band = d => (d > BAND ? 'above' : d < -BAND ? 'below' : 'at');
+const r2 = n => Math.round(n * 100) / 100;
+const r4 = n => Math.round(n * 10000) / 10000;
+// بداية الأسبوع: السبت
+function weekOf(date) {
+  const t = new Date(date + 'T00:00:00Z');
+  t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 1) % 7));
+  return t.toISOString().slice(0, 10);
+}
+
+function analyze(rows) {
+  // معدل الفرد لكل أمر عمل = مجموع الكمية ÷ مجموع ساعات الأشخاص
+  const bench = new Map();
+  const usable = rows.filter(r => r.qty > 0 && r.minutes > 0);
+  for (const r of usable) {
+    const n = splitNames(r.name).length || 1, b = bench.get(r.work_order) || { qty: 0, hours: 0 };
+    b.qty += r.qty; b.hours += (r.minutes / 60) * n;
+    bench.set(r.work_order, b);
+  }
+  const avgOf = wo => { const b = bench.get(wo); return b && b.hours ? b.qty / b.hours : null; };
+
+  const out = {}, people = new Map(), spell = new Map();
+  for (const r of usable) {
+    const names = splitNames(r.name), n = names.length || 1, hours = r.minutes / 60;
+    const per = r.qty / n / hours, avg = avgOf(r.work_order), diff = avg ? per / avg - 1 : 0;
+    out[r.id] = { people: names, count: n, per_person: r2(per), avg: r2(avg), diff: r4(diff), band: band(diff) };
+    const week = weekOf(r.date);
+    for (const nm of names) {
+      const key = personKey(nm);
+      const sp = spell.get(key) || new Map(); sp.set(nm, (sp.get(nm) || 0) + 1); spell.set(key, sp);
+      const p = people.get(key) || { weeks: new Map(), all: { hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set() } };
+      const w = p.weeks.get(week) || { hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set() };
+      for (const t of [w, p.all]) {
+        t.hours += hours; t.qty += r.qty / n; t.expected += (avg || per) * hours; t[band(diff)]++; t.days.add(r.date);
+      }
+      p.weeks.set(week, w); people.set(key, p);
+    }
+  }
+  const nameOf = key => [...spell.get(key).entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const fin = (t, name) => {
+    const d = t.expected ? t.qty / t.expected - 1 : 0;
+    return { name, hours: r2(t.hours), qty: r2(t.qty), rate: r2(t.qty / t.hours), diff: r4(d), band: band(d),
+      above: t.above, at: t.at, below: t.below, days: t.days.size };
+  };
+  const weeks = new Map();
+  const overall = [];
+  for (const [key, p] of people) {
+    const name = nameOf(key);
+    overall.push(fin(p.all, name));
+    for (const [wk, t] of p.weeks) { if (!weeks.has(wk)) weeks.set(wk, []); weeks.get(wk).push(fin(t, name)); }
+  }
+  const byDiff = (a, b) => b.diff - a.diff;
+  return {
+    band: BAND,
+    rows: out,
+    people: overall.sort(byDiff),
+    weeks: [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([start, list]) => {
+      const e = new Date(start + 'T00:00:00Z'); e.setUTCDate(e.getUTCDate() + 6);
+      return { start, end: e.toISOString().slice(0, 10), people: list.sort(byDiff) };
+    }),
+  };
+}
+
+module.exports = { init, routes, analyze, splitNames, personKey };
