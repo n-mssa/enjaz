@@ -94,6 +94,13 @@ const SPEC = ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle'];
 const BAG_ONLY = ['pieces', 'reinf', 'bottom', 'handle'];
 const SPEC_COLS = [...SPEC.map(k => [k, "VARCHAR(30) NOT NULL DEFAULT ''"]), ['details', "VARCHAR(255) NOT NULL DEFAULT ''"]];
 
+// «كيس - حجم كبير - قطعتين - مع تقوية - قالب - تركيب ايدين شبر» (نفس اللي بالواجهة)
+function buildDetails(x) {
+  const bag = x.unit === 'كيس';
+  return [x.unit, x.size && 'حجم ' + x.size, bag && x.pieces, bag && x.reinf, bag && x.bottom && (x.bottom === 'قالب' ? 'قالب' : 'تكعيب عادي'),
+    bag && x.handle && (x.handle === 'بدون يد' ? 'بدون يد' : 'تركيب ايدين ' + x.handle)].filter(Boolean).join(' - ');
+}
+
 const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T00:00:00Z'));
 const s = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -107,6 +114,7 @@ function clean(b, LISTS) {
   };
   for (const k of SPEC) r[k] = LISTS[k].includes(b[k]) ? b[k] : '';
   if (r.unit !== 'كيس') for (const k of BAG_ONLY) r[k] = '';
+  r.details = buildDetails(r); // ما بتنكتب باليد: دايماً من الاختيارات
   if (!isDate(r.work_date)) return 'التاريخ مش صحيح';
   if (!r.work_order) return 'اكتب رقم أمر العمل';
   if (!r.name) return 'اكتب اسم العاملة';
@@ -195,11 +203,14 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   // ── أداء العاملات (للمدير بس) ──
   // كل سطر: معدل الفرد = الكمية ÷ عدد الأسماء (الـ + بتفصل بين الأشخاص) ÷ الساعات،
   // ومقارنته بمعدل الفرد لنفس أمر العمل (كل الأيام). وتقرير أسبوعي لكل عاملة.
-  app.get('/api/hours/kpi', auth, (req, res, next) => req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'), wrap(async (req, res) => {
+  // المدير: كل اشي. حساب «ساعات العمل: تسجيل» (أم محمد): ألوان الشيت ومعدلات المنتج بس، بدون تبويب الأداء
+  app.get('/api/hours/kpi', auth, (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'هاي للمدير بس')), wrap(async (req, res) => {
     const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
     // فترة يختارها المدير (من / لحد). المعدل بيضل محسوب من كل أيام أمر العمل
     const from = isDate(String(req.query.from || '')) ? req.query.from : null, to = isDate(String(req.query.to || '')) ? req.query.to : null;
-    res.json(analyze(rows.map(shape), { from, to }));
+    const a = analyze(rows.map(shape), { from, to });
+    if (req.user.role !== 'admin') { delete a.people; delete a.weeks; delete a.range; }
+    res.json(a);
   }));
 
   // تنزيل الشيت بنفس شكل ملف Excel الأصلي بالضبط
@@ -304,20 +315,29 @@ function weekOf(date) {
 }
 
 function analyze(rows, { from = null, to = null } = {}) {
-  // معدل الفرد لكل أمر عمل = مجموع الكمية ÷ مجموع ساعات الأشخاص
-  const bench = new Map();
+  // المعدل اللي بنقارن فيه كل عاملة: معدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم
+  // (مجموع الكمية ÷ مجموع ساعات الأشخاص). «+» بالاسم = أكثر من شخص.
   const usable = rows.filter(r => r.qty > 0 && r.minutes > 0);
-  for (const r of usable) {
-    const n = splitNames(r.name).length || 1, b = bench.get(r.work_order) || { qty: 0, hours: 0 };
-    b.qty += r.qty; b.hours += (r.minutes / 60) * n;
-    bench.set(r.work_order, b);
+  const personHours = r => (r.minutes / 60) * (splitNames(r.name).length || 1);
+  const sum = list => list.reduce((t, r) => ({ qty: t.qty + r.qty, hours: t.hours + personHours(r) }), { qty: 0, hours: 0 });
+  const day = new Map();
+  for (const r of usable) { const k = r.date + '|' + r.work_order; if (!day.has(k)) day.set(k, []); day.get(k).push(r); }
+  // نفس المنتج: وصف المنتج (أو رقم أمر العمل إذا الوصف فاضي)
+  const prodKey = r => (r.product || '').toLowerCase().replace(/\s+/g, ' ').trim() || 'wo:' + r.work_order;
+  const groups = {};
+  for (const [k, list] of day) {
+    const t = sum(list), avg = t.qty / t.hours, pk = prodKey(list[0]), date = list[0].date;
+    const before = usable.filter(r => prodKey(r) === pk && r.date < date), p = sum(before);
+    const prev = p.hours ? p.qty / p.hours : null;
+    groups[k] = { day_avg: r2(avg), prev_avg: prev == null ? null : r2(prev), prev_days: new Set(before.map(r => r.date)).size,
+      change: prev ? r4(avg / prev - 1) : null };
   }
-  const avgOf = wo => { const b = bench.get(wo); return b && b.hours ? b.qty / b.hours : null; };
+  const avgOf = r => groups[r.date + '|' + r.work_order]?.day_avg || null;
 
   const out = {}, people = new Map(), spell = new Map();
   for (const r of usable) {
     const names = splitNames(r.name), n = names.length || 1, hours = r.minutes / 60;
-    const per = r.qty / n / hours, avg = avgOf(r.work_order), diff = avg ? per / avg - 1 : 0;
+    const per = r.qty / n / hours, avg = avgOf(r), diff = avg ? per / avg - 1 : 0;
     out[r.id] = { people: names, count: n, per_person: r2(per), avg: r2(avg), diff: r4(diff), band: band(diff) };
     const week = weekOf(r.date);
     for (const nm of names) {
@@ -351,6 +371,7 @@ function analyze(rows, { from = null, to = null } = {}) {
   return {
     band: BAND,
     rows: out,
+    groups,
     people: overall.sort(byDiff),
     range: from || to ? { from, to, people: ranged.sort(byDiff) } : null,
     weeks: [...weeks.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([start, list]) => {

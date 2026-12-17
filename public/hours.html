@@ -131,8 +131,8 @@ td small{display:block;color:var(--soft);font-size:13px}
             <div class="lb">التكعيب</div><div class="chips" data-s="bottom"></div>
             <div class="lb">نوع اليد</div><div class="chips" data-s="handle"></div>
           </div>
-          <div class="f" style="margin-top:10px"><label class="l" for="det">تفاصيل المنتج <small class="det">(بتنكتب لحالها من اختياراتك، وبتقدري تعدّليها)</small></label>
-            <input type="text" id="det" maxlength="255"></div>
+          <div class="f" style="margin-top:10px"><label class="l" for="det">تفاصيل المنتج <small class="det">(بتنكتب لحالها من اختياراتك)</small></label>
+            <input type="text" id="det" readonly tabindex="-1" style="background:#eef1f2;color:var(--soft);cursor:default"></div>
         </div>
       </div>
 
@@ -176,7 +176,7 @@ td small{display:block;color:var(--soft);font-size:13px}
 const $ = id => document.getElementById(id);
 const BREAKS = { lunch: 30, prayer: 20, evening: 10 };
 const KEEP = 'wh_last'; // آخر أمر عمل ووقت واستراحات، عشان ما تنكتب لكل عاملة من جديد
-let orders = {}, lists = {}, isAdmin = false, SP = {};
+let orders = {}, lists = {}, isAdmin = false, canColor = false, SP = {};
 const SPEC = ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle'], BAG = ['pieces', 'reinf', 'bottom', 'handle'];
 // تفاصيل المنتج من الاختيارات: «كيس - حجم كبير - قطعتين - مع تقوية - قالب - تركيب ايدين شبر»
 function buildDetails() {
@@ -189,7 +189,7 @@ function syncSpec(rebuild = true) {
   for (const box of document.querySelectorAll('.chips[data-s]')) for (const b of box.children) b.setAttribute('aria-pressed', SP[box.dataset.s] === b.dataset.v);
   $('bagSpec').hidden = SP.unit !== 'كيس';
   // بتتحدّث لحالها إلا إذا أم محمد كتبت فيها بإيدها
-  if (rebuild && ($('det').value === detAuto || !$('det').value)) { detAuto = buildDetails(); $('det').value = detAuto; }
+  detAuto = buildDetails(); $('det').value = detAuto; // ما بتنكتب باليد
 }
 function setupSpec() {
   for (const box of document.querySelectorAll('.chips[data-s]')) {
@@ -215,7 +215,8 @@ function shade(d) {
 const KEYS = [[-0.3, '−30%', ' أو أقل', 'تحت المعدل كثير'], [-0.2, '−20%', '', 'تحت المعدل'], [-0.1, '−10%', '', 'تحت المعدل شوي'], [0, '±5%', '', 'عند المعدل'],
   [0.1, '+10%', '', 'فوق المعدل شوي'], [0.2, '+20%', '', 'فوق المعدل'], [0.3, '+30%', ' أو أكثر', 'فوق المعدل كثير']];
 const legendHtml = () => `<b>مفتاح الألوان</b><div class="keys">${KEYS.map(([d, n, t, s]) => `<span style="background:${shade(d)}"><bdi dir="ltr">${n}</bdi>${t}<small>${s}</small></span>`).join('')}</div>
-  <p>المقارنة = معدل الفرد بالساعة ÷ معدل الفرد لكل العاملات على نفس أمر العمل. السطر اللي فيه «+» بيتقسم على عدد الأسماء.</p>`;
+  <p>اسم العاملة: معدلها بالساعة مقارنة بمعدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. السطر اللي فيه «+» بيتقسم على عدد الأسماء.
+  «معدل المنتج بالمرات السابقة»: معدل الفرد لنفس المنتج بكل الأيام اللي قبل، وجنبه ▲ تحسّن أو ▼ تراجع اليوم.</p>`;
 const pct = d => { const v = Math.round(d * 100); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%'; };
 
 async function api(url, opt = {}) {
@@ -250,7 +251,7 @@ $('login').onsubmit = async e => {
 
 async function suggest() {
   const j = await api('api/hours/suggest');
-  orders = j.orders; lists = j.lists || {}; isAdmin = !!j.admin;
+  orders = j.orders; lists = j.lists || {}; isAdmin = !!j.admin; canColor = isAdmin || !j.viewOnly;
   $('names').innerHTML = opts(j.names);
   $('wos').innerHTML = opts(Object.keys(orders));
   $('custs').innerHTML = opts(Object.values(orders).map(o => o.customer));
@@ -269,7 +270,7 @@ async function start() {
   const last = JSON.parse(localStorage.getItem(KEEP) || '{}');
   for (const k of ['wo', 'cust', 'prod', 'from', 'to']) if (last[k] && !$(k).value) $(k).value = last[k];
   for (const k of ['lunch', 'prayer', 'evening']) if (k in last) $(k).checked = last[k];
-  SP = { ...(last.spec || {}) }; $('det').value = last.det || ''; detAuto = buildDetails(); syncSpec(false);
+  SP = { ...(last.spec || {}) }; syncSpec();
   showNet(); load();
   $('name').focus();
 }
@@ -285,7 +286,7 @@ $('wo').addEventListener('change', async () => {
   orderInfo = o;
   if (o.customer) $('cust').value = o.customer;
   if (o.product_hours) $('prod').value = o.product_hours;
-  if (o.details || Object.values(o.spec).some(Boolean)) { SP = { ...o.spec }; detAuto = buildDetails(); $('det').value = o.details || detAuto; syncSpec(false); }
+  if (Object.values(o.spec).some(Boolean)) { SP = { ...o.spec }; syncSpec(); }
   $('woHint').textContent = o.units.length > 1 ? `✓ تعبّت من أمر العمل. انتبهي: هاد الأمر فيه ${o.units.join(' و')}، اختاري الصح` : '✓ تعبّت من أمر العمل، وبتقدري تغيّريها';
 });
 
@@ -401,12 +402,12 @@ $('kGo').onclick = async () => {
 };
 $('weeks').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { week = b.dataset.w; renderKpi(); } };
 async function loadSheet() {
-  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(isAdmin ? ['معدل الفرد', 'مقارنة بالمعدل'] : []),
-    'عدد العمال', 'مجموع الانتاج', 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
+  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(canColor ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []),
+    'عدد العمال', 'مجموع الانتاج', ...(canColor ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
   $('sheetHead').innerHTML = '<tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>';
   $('sheet').innerHTML = `<tr><td colspan="${cols.length}" class="empty">جاري التحميل…</td></tr>`;
-  // المدير: كل اسم ملوّن حسب معدل الفرد مقارنة بمعدل نفس أمر العمل
-  const [{ rows, notes }, an] = await Promise.all([api('api/hours/all'), isAdmin ? api('api/hours/kpi') : null]);
+  // المدير وأم محمد: كل اسم ملوّن حسب معدل الفرد مقارنة بمعدل نفس أمر العمل بنفس اليوم
+  const [{ rows, notes }, an] = await Promise.all([api('api/hours/all'), canColor ? api('api/hours/kpi') : null]);
   $('legend').hidden = !an;
   if (an) $('legend').innerHTML = legendHtml();
   const days = [];
@@ -425,14 +426,19 @@ async function loadSheet() {
       const last = g.rows[g.rows.length - 1], sum = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
       g.rows.forEach((r, i) => {
         const rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : '';
-        const k = an && an.rows[r.id];
-        const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل أمر العمل ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
+        const k = an && an.rows[r.id], gs = an && an.groups[d.date + '|' + g.wo];
+        const groupCells = !an ? '' : !gs ? `<td rowspan="${g.rows.length}"></td><td rowspan="${g.rows.length}"></td>`
+          : `<td rowspan="${g.rows.length}"><b>${gs.day_avg}</b><small>بالساعة للفرد</small></td>`
+          + (gs.prev_avg == null ? `<td rowspan="${g.rows.length}"><small>أول مرة</small></td>`
+            : `<td rowspan="${g.rows.length}" style="background:${shade(gs.change)}">${gs.prev_avg}<small>${gs.prev_days} ${gs.prev_days === 1 ? 'يوم' : 'أيام'} قبل</small>
+              <b dir="ltr">${gs.change > 0.05 ? '▲' : gs.change < -0.05 ? '▼' : '●'} ${pct(gs.change)}</b><small>${gs.change > 0.05 ? 'تحسّن' : gs.change < -0.05 ? 'تراجع' : 'نفس المستوى'}</small></td>`);
+        const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
           : `<td class="l">${esc(r.name)}</td>`;
         const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
         html += `<tr class="${gi === 0 && i === 0 ? 'day' : ''}">`
           + (gi === 0 && i === 0 ? `<td rowspan="${n}">${+dd}/${+m}/${y}</td><td rowspan="${n}">${DAYS[new Date(d.date + 'T00:00:00Z').getUTCDay()]}</td>` : '')
           + nameCell + `<td>${hm(r.minutes)}</td><td>${r.qty ?? ''}</td><td>${rate}</td>` + extra
-          + (i === 0 ? `<td rowspan="${g.rows.length}">${g.rows.length}</td><td rowspan="${g.rows.length}">${sum}</td><td rowspan="${g.rows.length}">${esc(g.wo)}</td>
+          + (i === 0 ? `<td rowspan="${g.rows.length}">${g.rows.length}</td><td rowspan="${g.rows.length}">${sum}</td>${groupCells}<td rowspan="${g.rows.length}">${esc(g.wo)}</td>
             <td rowspan="${g.rows.length}" class="l">${esc(last.customer)}</td><td rowspan="${g.rows.length}" class="l">${esc(last.product)}</td>
             <td rowspan="${g.rows.length}" class="l">${esc(last.details || '')}</td>
             <td rowspan="${g.rows.length}" class="l">${esc(notes[d.date + '|' + g.wo] || '')}</td>` : '')
