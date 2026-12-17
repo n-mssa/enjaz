@@ -322,14 +322,21 @@ function analyze(rows, { from = null, to = null } = {}) {
   const sum = list => list.reduce((t, r) => ({ qty: t.qty + r.qty, hours: t.hours + personHours(r) }), { qty: 0, hours: 0 });
   const day = new Map();
   for (const r of usable) { const k = r.date + '|' + r.work_order; if (!day.has(k)) day.set(k, []); day.get(k).push(r); }
-  // نفس المنتج: وصف المنتج (أو رقم أمر العمل إذا الوصف فاضي)
-  const prodKey = r => (r.product || '').toLowerCase().replace(/\s+/g, ' ').trim() || 'wo:' + r.work_order;
+  // نفس المنتج: تفاصيل المنتج (نوع المنتج)، وإذا فاضية وصف المنتج، وإذا فاضي رقم أمر العمل.
+  // المفتاح لكل مجموعة (يوم + أمر عمل) عشان كل صفوف المجموعة تنحسب مع بعض.
+  const norm = x => String(x || '').toLowerCase().replace(/[،,]/g, ' ').replace(/\s+/g, ' ').trim();
+  const gKey = new Map();
+  for (const [k, list] of day) {
+    const det = list.map(r => norm(r.details)).find(Boolean), prod = list.map(r => norm(r.product)).find(Boolean);
+    gKey.set(k, det ? 'd:' + det : prod ? 'p:' + prod : 'wo:' + list[0].work_order);
+  }
+  const prodKey = r => gKey.get(r.date + '|' + r.work_order);
   const groups = {};
   for (const [k, list] of day) {
-    const t = sum(list), avg = t.qty / t.hours, pk = prodKey(list[0]), date = list[0].date;
+    const t = sum(list), avg = t.qty / t.hours, pk = gKey.get(k), date = list[0].date;
     const before = usable.filter(r => prodKey(r) === pk && r.date < date), p = sum(before);
     const prev = p.hours ? p.qty / p.hours : null;
-    groups[k] = { day_avg: r2(avg), prev_avg: prev == null ? null : r2(prev), prev_days: new Set(before.map(r => r.date)).size,
+    groups[k] = { basis: pk.slice(0, pk.indexOf(':')), day_avg: r2(avg), prev_avg: prev == null ? null : r2(prev), prev_days: new Set(before.map(r => r.date)).size,
       change: prev ? r4(avg / prev - 1) : null };
   }
   const avgOf = r => groups[r.date + '|' + r.work_order]?.day_avg || null;
