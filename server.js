@@ -408,15 +408,16 @@ app.get('/api/users', auth, adminOnly, wrap(async (req, res) => {
   res.json({ users: rows.map(u => ({ ...publicUser(u), ops_count: u.ops_count })), perms: perms.PERMS, sections: secs });
 }));
 
-// حساب «نموذج قسم بس»: قسم واحد، وإذا القسم سراج لازم ماكينة
+// حساب «نموذج قسم بس»: قسم واحد، وإذا القسم إله ماكينات (سراج، فلكسو) لازم ماكينة منه
 async function formAccount(sectionsIn, machineIn) {
   const ids = (Array.isArray(sectionsIn) ? sectionsIn : []).map(Number).filter(Boolean);
   if (ids.length !== 1) return 'اختار قسم واحد بس لحساب النموذج';
   const [[sec]] = await pool.query('SELECT id, name FROM daily_sections WHERE id=?', [ids[0]]);
   if (!sec) return 'اختار القسم';
-  if (sec.name !== dailyPage.MACHINE_SECTION) return { sections: String(sec.id), machine: '' };
+  const list = dailyPage.SECTION_MACHINES[sec.name];
+  if (!list) return { sections: String(sec.id), machine: '' };
   const m = String(machineIn || '');
-  if (!dailyPage.MACHINES.includes(m)) return 'اختار الماكينة (قسم سراج)';
+  if (!list.includes(m)) return 'اختار الماكينة (قسم ' + sec.name + ')';
   return { sections: String(sec.id), machine: m };
 }
 

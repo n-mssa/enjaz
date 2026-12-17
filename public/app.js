@@ -238,8 +238,16 @@ function renderPermBoxes(u) {
   $('uSecs').innerHTML = sectionList.filter(s => s.active).map(s => `<label class="tick"><input type="checkbox" value="${s.id}" ${u?.sections.includes(s.id) ? 'checked' : ''}><span>${esc(s.name)}</span></label>`).join('');
 }
 const ticked = box => [...$(box).querySelectorAll('input:checked')].map(i => i.value);
-const machVis = () => $('uMachF').classList.toggle('hidden', sectionList.find(s => s.id === +$('uSec1').value)?.name !== 'سراج');
-$('uSec1').onchange = machVis;
+let machineMap = {}; // { القسم: [الماكينات] }
+function machVis() {
+  const list = machineMap[sectionList.find(s => s.id === +$('uSec1').value)?.name];
+  $('uMachF').classList.toggle('hidden', !list);
+  if (!list) return;
+  const cur = $('uMach').value || $('uMach').dataset.cur || '';
+  $('uMach').innerHTML = '<option value="">اختار الماكينة…</option>' + list.map(m => `<option>${esc(m)}</option>`).join('');
+  $('uMach').value = list.includes(cur) ? cur : '';
+}
+$('uSec1').onchange = () => { $('uMach').value = ''; $('uMach').dataset.cur = ''; machVis(); };
 $('uRole').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) setRole(b.dataset.r); });
 function openUser(u) {
   uEdit = u ? u.id : null;
@@ -251,7 +259,8 @@ function openUser(u) {
   renderPermBoxes(u); setRole(u?.role || 'supervisor'); $('uMsg').textContent = '';
   $('uSec1').innerHTML = '<option value="">اختار القسم…</option>' + sectionList.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   $('uSec1').value = u?.role === 'machine' ? String(u.sections[0] || '') : ''; machVis();
-  api('daily/machines').then(list => { $('uMach').innerHTML = '<option value="">اختار الماكينة…</option>' + list.map(m => `<option>${esc(m)}</option>`).join(''); $('uMach').value = u?.machine || ''; }).catch(() => {});
+  $('uMach').innerHTML = ''; $('uMach').dataset.cur = u?.machine || '';
+  api('daily/machines').then(m => { machineMap = m; machVis(); }).catch(() => {});
   $('uOver').classList.add('on');
 }
 $('addUser').onclick = () => openUser();
