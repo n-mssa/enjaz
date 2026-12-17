@@ -223,7 +223,7 @@ function renderUsers() {
   $('ulist').innerHTML = users.map((u, i) => `<div class="ucard" style="--i:${i}"><div>
       <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${{ admin: 'مدير', hours: 'صفحات محددة', machine: 'نموذج قسم بس' }[u.role] || 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
       <div class="meta"><span dir="ltr">${esc(u.username)}</span>${u.role === 'hours' || u.role === 'machine' ? '' : `<span>${u.ops_count} عملية</span>`}</div>
-      ${u.role === 'machine' ? `<div class="meta"><span class="tag">${esc(sectionList.find(x => u.sections.includes(x.id))?.name || '')}</span>${u.machine ? `<span class="tag">${esc(u.machine)}</span>` : ''}</div>` : u.role === 'admin' ? '' : `<div class="meta">${permList.filter(p => u.perms.includes(p.key)).map(p => `<span class="tag">${esc(p.label)}</span>`).join('') || '<span>بدون صفحات إضافية</span>'}</div>`}</div>
+      ${u.role === 'machine' ? `<div class="meta"><span class="tag">${esc(sectionList.find(x => u.sections.includes(x.id))?.name || '')}</span>${u.machine ? `<span class="tag">${u.machine === '*' ? 'كل الماكينات' : esc(u.machine)}</span>` : ''}${u.perms.includes('hours_edit') ? '<span class="tag">ساعات العمل</span>' : ''}</div>` : u.role === 'admin' ? '' : `<div class="meta">${permList.filter(p => u.perms.includes(p.key)).map(p => `<span class="tag">${esc(p.label)}</span>`).join('') || '<span>بدون صفحات إضافية</span>'}</div>`}</div>
     <div class="ubtns"><button data-a="edit" data-id="${u.id}">تعديل</button>${u.id === me.id ? '' : `<button data-a="toggle" data-id="${u.id}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></div>`).join('');
 }
 function setRole(r) {
@@ -244,8 +244,8 @@ function machVis() {
   $('uMachF').classList.toggle('hidden', !list);
   if (!list) return;
   const cur = $('uMach').value || $('uMach').dataset.cur || '';
-  $('uMach').innerHTML = '<option value="">اختار الماكينة…</option>' + list.map(m => `<option>${esc(m)}</option>`).join('');
-  $('uMach').value = list.includes(cur) ? cur : '';
+  $('uMach').innerHTML = '<option value="">اختار الماكينة…</option><option value="*">كل ماكينات القسم (بيختار الماكينة بالنموذج)</option>' + list.map(m => `<option>${esc(m)}</option>`).join('');
+  $('uMach').value = cur === '*' || list.includes(cur) ? cur : '';
 }
 $('uSec1').onchange = () => { $('uMach').value = ''; $('uMach').dataset.cur = ''; machVis(); };
 $('uRole').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) setRole(b.dataset.r); });
@@ -259,6 +259,7 @@ function openUser(u) {
   renderPermBoxes(u); setRole(u?.role || 'supervisor'); $('uMsg').textContent = '';
   $('uSec1').innerHTML = '<option value="">اختار القسم…</option>' + sectionList.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   $('uSec1').value = u?.role === 'machine' ? String(u.sections[0] || '') : ''; machVis();
+  $('uHoursOk').checked = u?.role === 'machine' && u.perms.includes('hours_edit');
   $('uMach').innerHTML = ''; $('uMach').dataset.cur = u?.machine || '';
   api('daily/machines').then(m => { machineMap = m; machVis(); }).catch(() => {});
   $('uOver').classList.add('on');
@@ -275,7 +276,7 @@ $('ulist').addEventListener('click', async e => {
 $('uForm').addEventListener('submit', async e => {
   e.preventDefault(); $('uMsg').textContent = '';
   const body = { full_name: $('uName').value, role: uRole, perms: ticked('uPerms'), sections: ticked('uSecs').map(Number) };
-  if (uRole === 'machine') { body.sections = $('uSec1').value ? [+$('uSec1').value] : []; body.machine = $('uMach').value; }
+  if (uRole === 'machine') { body.sections = $('uSec1').value ? [+$('uSec1').value] : []; body.machine = $('uMach').value; body.perms = $('uHoursOk').checked ? ['hours_edit'] : []; }
   if ($('uPass').value) body.password = $('uPass').value;
   if (!uEdit) { body.username = $('uUser').value; body.password = $('uPass').value; }
   if (uEdit === me.id) delete body.role;

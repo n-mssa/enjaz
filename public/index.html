@@ -383,9 +383,10 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
   <div class="f"><label for="uPass" id="uPassL">كلمة السر</label><input type="password" id="uPass" dir="ltr" autocomplete="new-password"></div>
   <div class="f"><div class="lb">الصلاحية</div><div class="chips" id="uRole">
     <button type="button" class="chip" data-r="supervisor">مشرف</button><button type="button" class="chip" data-r="admin">مدير</button><button type="button" class="chip" data-r="hours">صفحات محددة بس</button><button type="button" class="chip" data-r="machine">نموذج قسم بس</button></div>
-    <div class="hint">المشرف بيشوف صفحة العمليات. «صفحات محددة بس» ما بيشوف العمليات، بس الصفحات المعلّمة تحت. «نموذج قسم بس» بيعبّي نموذج التقرير اليومي لقسمه بس (وبسراج وفلكسو لماكينته بس)، بتاريخ اليوم، وما بيشوف أي سجل ولا أي صفحة تانية.</div></div>
+    <div class="hint">المشرف بيشوف صفحة العمليات. «صفحات محددة بس» ما بيشوف العمليات، بس الصفحات المعلّمة تحت. «نموذج قسم بس» بيعبّي نموذج التقرير اليومي لقسمه بس (وبسراج وفلكسو لماكينته بس)، بتاريخ اليوم، وما بيشوف أي سجل ولا أي صفحة تانية، إلا ساعات العمل إذا علّمتها تحت.</div></div>
   <div class="f hidden" id="uFormF"><label for="uSec1">القسم</label><select id="uSec1" style="width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;font:inherit"></select>
-    <div id="uMachF" class="hidden" style="margin-top:10px"><label for="uMach">الماكينة</label><select id="uMach" style="width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;font:inherit"></select></div></div>
+    <div id="uMachF" class="hidden" style="margin-top:10px"><label for="uMach">الماكينة</label><select id="uMach" style="width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;font:inherit"></select></div>
+    <label class="tick" style="margin-top:10px"><input type="checkbox" id="uHoursOk"><span>كمان تسجيل ساعات العمل (الطريقة الصينية)</span></label></div>
   <div class="f" id="uPermsF"><div class="lb">الصفحات المسموحة</div><div id="uPerms"></div>
     <div class="lb" style="margin-top:14px">أقسام التقرير اليومي <small>(بدون تعليم = كل الأقسام)</small></div><div id="uSecs"></div></div>
   <div class="msg" id="uMsg"></div>

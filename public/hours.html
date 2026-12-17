@@ -308,6 +308,7 @@ async function suggest() {
 async function start() {
   const j = await suggest();
   $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role === 'hours';
+  if (j.role === 'machine') { $('back').href = 'machine.html'; $('back').textContent = 'نموذج القسم'; }
   $('toDaily').hidden = !j.daily; $('tKpi').hidden = !j.admin; $('tRec').hidden = !j.admin;
   setupSpec();
   // مشاهد بس (زي المشرف اللي انعطى صلاحية عرض): الجدول بدون فورم التسجيل
