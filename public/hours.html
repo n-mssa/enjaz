@@ -202,6 +202,14 @@ td.detc small{color:var(--acc);display:block}
 
 <datalist id="names"></datalist><datalist id="wos"></datalist><datalist id="custs"></datalist><datalist id="prods"></datalist>
 
+<dialog id="ntDlg" style="border:none;border-radius:16px;padding:16px;max-width:520px;width:calc(100% - 24px)">
+  <b style="font-size:18px">الملاحظات</b>
+  <div class="det" id="ntWho" style="margin:4px 0 10px"></div>
+  <textarea id="ntText" rows="5" maxlength="2000"></textarea>
+  <div class="msg" id="ntMsg" aria-live="polite"></div>
+  <div class="btns" style="display:flex;gap:8px;margin-top:14px"><button type="button" class="go" id="ntSave" style="flex:1;min-height:46px;border-radius:12px;font-size:17px;cursor:pointer;background:var(--btn);border:2px solid var(--btn);color:#fff">حفظ</button>
+    <button type="button" id="ntCancel" style="flex:1;min-height:46px;border-radius:12px;font-size:17px;cursor:pointer;border:2px solid var(--line);background:#fff">إلغاء</button></div>
+</dialog>
 <dialog id="edDlg">
   <b style="font-size:18px">تفاصيل المنتج</b>
   <div class="det" id="edWho" style="margin-top:4px"></div>
@@ -549,7 +557,8 @@ function renderSheet() {
     return `<td${rs}>${g.rows.length}</td><td${rs}>${g.sum}</td>${avgs}<td${rs}>${esc(g.wo)}</td>
       <td${rs} class="l">${esc(g.last.customer)}</td><td${rs} class="l">${esc(g.last.product)}</td>
       ${canColor ? `<td${rs} class="l detc" data-wo="${esc(g.wo)}" data-date="${g.date}" title="اضغطي لتحديد تفاصيل المنتج">${esc(g.last.details || '')}${g.last.details ? '' : '<small>+ حددي التفاصيل</small>'}</td>`
-        : `<td${rs} class="l">${esc(g.last.details || '')}</td>`}<td${rs} class="l">${esc(g.note)}</td>`;
+        : `<td${rs} class="l">${esc(g.last.details || '')}</td>`}${canColor ? `<td${rs} class="l detc notec" data-wo="${esc(g.wo)}" data-date="${g.date}" title="اضغطي لتعديل الملاحظات" style="white-space:pre-line">${esc(g.note)}${g.note ? '' : '<small>+ ملاحظة</small>'}</td>`
+        : `<td${rs} class="l" style="white-space:pre-line">${esc(g.note)}</td>`}`;
   };
   let html = '';
   if (sortCol === 'التاريخ') {
@@ -590,8 +599,25 @@ function edSync() {
   $('edBag').hidden = ED.unit !== 'كيس';
   const keep = SP; SP = ED; $('edPrev').textContent = buildDetails() || '—'; SP = keep;
 }
+// الضغط على «الملاحظات» بالجدول: تعديل ملاحظات أمر العمل لهاد اليوم
+let ntAt = null;
 $('sheet').addEventListener('click', e => {
-  const td = e.target.closest('td.detc'); if (!td) return;
+  const td = e.target.closest('td.notec'); if (!td) return;
+  ntAt = { work_order: td.dataset.wo, date: td.dataset.date };
+  const [y, m, dd] = ntAt.date.split('-');
+  $('ntWho').textContent = `رقم أمر العمل ${ntAt.work_order} · ${+dd}/${+m}/${y}`;
+  $('ntText').value = sheet.notes[ntAt.date + '|' + ntAt.work_order] || ''; $('ntMsg').textContent = '';
+  $('ntDlg').showModal(); $('ntText').focus();
+});
+$('ntCancel').onclick = () => $('ntDlg').close();
+$('ntSave').onclick = async () => {
+  $('ntSave').disabled = true;
+  try { await api('api/hours/notes', { method: 'PUT', body: JSON.stringify({ ...ntAt, notes: $('ntText').value }) }); $('ntDlg').close(); await loadSheet(); }
+  catch (err) { $('ntMsg').textContent = err.message || 'ما انحفظ'; $('ntMsg').className = 'msg bad'; }
+  finally { $('ntSave').disabled = false; }
+};
+$('sheet').addEventListener('click', e => {
+  const td = e.target.closest('td.detc:not(.notec)'); if (!td) return;
   const g = sheet.rows.filter(r => r.work_order === td.dataset.wo && r.date === td.dataset.date).pop(); if (!g) return;
   edAt = { work_order: g.work_order, date: g.date };
   ED = Object.fromEntries(SPEC.map(k => [k, g[k] || '']));
