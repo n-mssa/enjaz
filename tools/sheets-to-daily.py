@@ -2,7 +2,8 @@
 # Converts the factory's daily production sheets ("كشف الانتاج اليومي") into daily-import.json.
 # Usage: python3 tools/sheets-to-daily.py <folder with DD-MM.xlsx files> daily-import.json   (needs openpyxl)
 # The server loads daily-import.json once, when the daily report is empty (days already there are skipped).
-# - The date comes from the file name (DD-MM, year 2026), the section from the sheet's tab name (سراج, تجليد ذكور ...).
+# - The date comes from the file name (DD-MM, year 2026). The section comes from the title rows at the top:
+#   «...التجليد ذكور» = تجليد ذكور, «...طباعة» or «...سراج» = سراج, no section written = تجليد إناث (the females line doesn't write it).
 # - Columns are found by their header text in row 5, so both sheet layouts work.
 # - If the same day and section appear twice, the most recently modified file wins.
 import openpyxl, datetime, json, re, sys, glob, os
@@ -12,6 +13,13 @@ def date_of(path):
     name = re.sub(r'^[0-9a-f]{8}-', '', os.path.basename(path))
     m = re.match(r'(\d{1,2})-+(\d{1,2})', name)
     return f'{YEAR}-{int(m.group(2)):02d}-{int(m.group(1)):02d}' if m else None
+
+def section_of(ws):
+    title = ' '.join(str(c.value) for r in ws.iter_rows(min_row=1, max_row=4) for c in r if isinstance(c.value, str))
+    if 'ذكور' in title: return 'تجليد ذكور'
+    if 'اناث' in title or 'إناث' in title: return 'تجليد إناث'
+    if 'طباعة' in title or 'سراج' in title: return 'سراج'
+    return 'تجليد إناث'
 
 def clean(v):
     if isinstance(v, str):
@@ -82,7 +90,7 @@ def columns(ws):
 
 def convert(path, log):
     ws = openpyxl.load_workbook(path, data_only=True).active
-    col = columns(ws); date = date_of(path); section = ws.title.strip()
+    col = columns(ws); date = date_of(path); section = section_of(ws)
     rows, notes = [], []; present = absent = 0; prev = None
     for r in range(6, ws.max_row + 1):
         g = lambda f: ws.cell(r, col[f]).value if f in col else None
