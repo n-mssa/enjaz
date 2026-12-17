@@ -68,6 +68,15 @@ td small{display:block;color:var(--soft);font-size:13px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;margin:0 0 10px;color:var(--soft)}
 .legend{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--ink)}
 .legend b{font-size:14px;margin-inline-end:4px}
+td.detc{cursor:pointer;text-decoration:underline dotted var(--soft);text-underline-offset:4px}
+td.detc:hover{background:var(--accBg)}
+td.detc small{color:var(--acc);display:block}
+#edDlg{border:none;border-radius:16px;padding:16px;max-width:520px;width:calc(100% - 24px)}
+#edDlg::backdrop{background:rgba(0,0,0,.35)}
+#edDlg .lb{font-weight:500;font-size:15px;margin:10px 0 4px}
+#edDlg .btns{display:flex;gap:8px;margin-top:14px}
+#edDlg .btns button{flex:1;min-height:46px;border-radius:12px;font-size:17px;cursor:pointer;border:2px solid var(--line);background:#fff}
+#edDlg .btns .go{background:var(--btn);border-color:var(--btn);color:#fff}
 .keys{display:flex;flex-wrap:wrap;gap:4px;direction:rtl}
 .keys span{border-radius:8px;padding:4px 10px;font-size:13px;text-align:center;min-width:74px;border:1px solid #0001}
 .keys span small{display:block;font-size:11px;opacity:.8}
@@ -192,6 +201,22 @@ td small{display:block;color:var(--soft);font-size:13px}
 
 <datalist id="names"></datalist><datalist id="wos"></datalist><datalist id="custs"></datalist><datalist id="prods"></datalist>
 
+<dialog id="edDlg">
+  <b style="font-size:18px">تفاصيل المنتج</b>
+  <div class="det" id="edWho" style="margin-top:4px"></div>
+  <div class="lb">كيس أو علبة</div><div class="chips" data-e="unit"></div>
+  <div class="lb">الحجم</div><div class="chips" data-e="size"></div>
+  <div id="edBag" hidden>
+    <div class="lb">قطعة / قطعتين</div><div class="chips" data-e="pieces"></div>
+    <div class="lb">تقوية</div><div class="chips" data-e="reinf"></div>
+    <div class="lb">التكعيب</div><div class="chips" data-e="bottom"></div>
+    <div class="lb">نوع اليد</div><div class="chips" data-e="handle"></div>
+  </div>
+  <div class="lb">رح تنكتب هيك:</div><div id="edPrev" style="min-height:24px;font-weight:500"></div>
+  <label class="tick" style="margin-top:10px"><input type="checkbox" id="edAll" checked><span>كل الأيام لنفس رقم أمر العمل ونفس وصف المنتج</span></label>
+  <div class="msg" id="edMsg" aria-live="polite"></div>
+  <div class="btns"><button type="button" class="go" id="edSave">حفظ</button><button type="button" id="edCancel">إلغاء</button></div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const BREAKS = { lunch: 30, prayer: 20, evening: 10 };
@@ -495,7 +520,7 @@ function renderSheet() {
     let d = days.find(x => x.date === r.date);
     if (!d) days.push(d = { date: r.date, groups: [] });
     let g = d.groups.find(x => x.wo === r.work_order);
-    if (!g) d.groups.push(g = { wo: r.work_order, rows: [] });
+    if (!g) d.groups.push(g = { wo: r.work_order, date: r.date, rows: [] });
     g.rows.push(r);
   }
   for (const d of days) for (const g of d.groups) {
@@ -521,7 +546,8 @@ function renderSheet() {
           <b dir="ltr">${gs.change > 0.05 ? '▲' : gs.change < -0.05 ? '▼' : '●'} ${pct(gs.change)}</b><small>${gs.change > 0.05 ? 'تحسّن' : gs.change < -0.05 ? 'تراجع' : 'نفس المستوى'}</small></td>`);
     return `<td${rs}>${g.rows.length}</td><td${rs}>${g.sum}</td>${avgs}<td${rs}>${esc(g.wo)}</td>
       <td${rs} class="l">${esc(g.last.customer)}</td><td${rs} class="l">${esc(g.last.product)}</td>
-      <td${rs} class="l">${esc(g.last.details || '')}</td><td${rs} class="l">${esc(g.note)}</td>`;
+      ${canColor ? `<td${rs} class="l detc" data-wo="${esc(g.wo)}" data-date="${g.date}" title="اضغطي لتحديد تفاصيل المنتج">${esc(g.last.details || '')}${g.last.details ? '' : '<small>+ حددي التفاصيل</small>'}</td>`
+        : `<td${rs} class="l">${esc(g.last.details || '')}</td>`}<td${rs} class="l">${esc(g.note)}</td>`;
   };
   let html = '';
   if (sortCol === 'التاريخ') {
@@ -554,6 +580,39 @@ function renderSheet() {
   }
   $('sheet').innerHTML = html || `<tr><td colspan="${cols.length}" class="empty">لسا ما في سجلات</td></tr>`;
 }
+
+// الضغط على «تفاصيل المنتج» بالجدول: تحديد التفاصيل للسطور القديمة
+let ED = {}, edAt = null;
+function edSync() {
+  for (const box of document.querySelectorAll('.chips[data-e]')) for (const b of box.children) b.setAttribute('aria-pressed', ED[box.dataset.e] === b.dataset.v);
+  $('edBag').hidden = ED.unit !== 'كيس';
+  const keep = SP; SP = ED; $('edPrev').textContent = buildDetails() || '—'; SP = keep;
+}
+$('sheet').addEventListener('click', e => {
+  const td = e.target.closest('td.detc'); if (!td) return;
+  const g = sheet.rows.filter(r => r.work_order === td.dataset.wo && r.date === td.dataset.date).pop(); if (!g) return;
+  edAt = { work_order: g.work_order, date: g.date };
+  ED = Object.fromEntries(SPEC.map(k => [k, g[k] || '']));
+  for (const box of document.querySelectorAll('.chips[data-e]')) {
+    const k = box.dataset.e;
+    box.innerHTML = (lists[k] || []).map(v => `<button type="button" class="chip" data-v="${esc(v)}">${esc(v)}</button>`).join('');
+    box.onclick = ev => { const b = ev.target.closest('.chip'); if (!b) return; ED[k] = ED[k] === b.dataset.v ? '' : b.dataset.v; edSync(); };
+  }
+  const [y, m, dd] = g.date.split('-');
+  $('edWho').textContent = `رقم أمر العمل ${g.work_order} · ${g.product || 'بدون وصف'} · ${+dd}/${+m}/${y}`;
+  $('edAll').checked = true; $('edMsg').textContent = ''; $('edMsg').className = 'msg';
+  edSync(); $('edDlg').showModal();
+});
+$('edCancel').onclick = () => $('edDlg').close();
+$('edSave').onclick = async () => {
+  if (!ED.unit) { $('edMsg').textContent = 'اختاري كيس أو علبة'; $('edMsg').className = 'msg bad'; return; }
+  $('edSave').disabled = true;
+  try {
+    const j = await api('api/hours/spec', { method: 'PUT', body: JSON.stringify({ ...edAt, all_days: $('edAll').checked, ...ED }) });
+    $('edDlg').close(); await loadSheet();
+  } catch (err) { $('edMsg').textContent = err.message || 'ما انحفظ'; $('edMsg').className = 'msg bad'; }
+  finally { $('edSave').disabled = false; }
+};
 
 $('out').onclick = async e => { e.preventDefault(); await api('api/logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
 

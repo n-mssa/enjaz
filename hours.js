@@ -195,6 +195,26 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     res.json({ ok: true });
   });
 
+  // تفاصيل المنتج لأوامر قديمة: من الشيت (اضغط على خانة «تفاصيل المنتج»). لنفس اليوم بس، أو لكل أيام نفس رقم أمر العمل ونفس وصف المنتج.
+  g('put', '/spec', async (req, res) => {
+    const b = req.body || {}, wo = s(b.work_order, 30), d = s(b.date, 10);
+    if (!wo || !isDate(d)) return fail(res, 400, 'طلب مش مفهوم');
+    const sp = {};
+    for (const k of SPEC) sp[k] = LISTS[k].includes(b[k]) ? b[k] : '';
+    if (sp.unit !== 'كيس') for (const k of BAG_ONLY) sp[k] = '';
+    if (!sp.unit) return fail(res, 400, 'اختاري كيس أو علبة');
+    sp.details = buildDetails(sp);
+    const [[g0]] = await pool.query('SELECT product FROM work_hours WHERE work_order=? AND work_date=? ORDER BY id DESC LIMIT 1', [wo, d]);
+    if (!g0) return fail(res, 404, 'ما في سطور لهاد الأمر بهاد اليوم');
+    const where = b.all_days ? 'work_order=? AND product=?' : 'work_order=? AND work_date=?';
+    const args = b.all_days ? [wo, g0.product] : [wo, d];
+    const [old] = await pool.query(`SELECT DISTINCT details FROM work_hours WHERE ${where}`, args);
+    const [x] = await pool.query(`UPDATE work_hours SET ? WHERE ${where}`, [sp, ...args]);
+    await audit.log(req, 'hours', 'edit', wo, { details: old.map(o => o.details || '—').join(' / ') }, { details: sp.details, rows: x.affectedRows },
+      `رقم أمر العمل ${wo} · ${b.all_days ? 'كل الأيام' : d} · تفاصيل المنتج`);
+    res.json({ ok: true, rows: x.affectedRows, details: sp.details });
+  });
+
   g('put', '/notes', async (req, res) => {
     const d = s(req.body.date, 10), wo = s(req.body.work_order, 30);
     if (!isDate(d) || !wo) return fail(res, 400, 'طلب مش مفهوم');
