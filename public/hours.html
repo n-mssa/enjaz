@@ -115,7 +115,7 @@ td small{display:block;color:var(--soft);font-size:13px}
   </form>
 
   <div id="app" hidden>
-    <div class="tabs"><button type="button" id="tAdd" aria-pressed="true">تسجيل</button><button type="button" id="tView" aria-pressed="false">عرض</button><button type="button" id="tKpi" aria-pressed="false" hidden>الأداء</button></div>
+    <div class="tabs"><button type="button" id="tAdd" aria-pressed="true">تسجيل</button><button type="button" id="tView" aria-pressed="false">عرض</button><button type="button" id="tKpi" aria-pressed="false" hidden>الأداء</button><button type="button" id="tRec" aria-pressed="false" hidden>المطابقة</button></div>
     <div id="vAdd">
     <form id="form" autocomplete="off">
       <div class="card">
@@ -170,6 +170,22 @@ td small{display:block;color:var(--soft);font-size:13px}
       </div>
       <div class="sheetwrap"><table class="kpi"><thead><tr><th>الاسم</th><th>أيام</th><th>ساعات</th><th>الكمية (حصتها)</th><th>معدل الفرد / ساعة</th>
         <th>مقارنة بالمعدل</th><th>فوق</th><th>عند</th><th>تحت</th></tr></thead><tbody id="kpiBody"></tbody></table></div>
+    </div>
+    <div id="vRec" hidden>
+      <div class="legend"><b>مطابقة حمزة وأم محمد</b>
+        <p>لكل يوم وأمر عمل: اللي سجّله حمزة بصفحة العمليات مقابل اللي سجّلته أم محمد بساعات العمل. أي فرق أكثر من ±5% بالكمية أو بالإنتاج بالساعة أو بالساعات، أو أي فرق بعدد العمال، بيطلع أحمر. اضغط على السطر لتشوف السطور اللي وراه.</p>
+        <div class="keys"><span style="background:#cfe9c4">مطابق</span><span style="background:#f4b6a6">في فرق</span><span style="background:#e6e9eb">ناقص عند حمزة</span><span style="background:#fde7b0">ناقص عند أم محمد</span></div></div>
+      <div class="bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px">
+        <div><label class="l" for="rFrom" style="font-size:14px">من</label><input type="date" id="rFrom" style="min-height:42px;font-size:16px"></div>
+        <div><label class="l" for="rTo" style="font-size:14px">لحد</label><input type="date" id="rTo" style="min-height:42px;font-size:16px"></div>
+        <button type="button" class="chip" id="rGo" style="min-height:42px">عرض</button>
+        <label style="display:flex;gap:6px;align-items:center;font-size:15px"><input type="checkbox" id="rBad"> الفروقات بس</label>
+        <span class="note" id="rInfo" style="margin:0"></span>
+      </div>
+      <div class="sheetwrap"><table class="kpi rec"><thead><tr><th rowspan="2">التاريخ</th><th rowspan="2">أمر العمل</th><th rowspan="2">الحالة</th>
+        <th colspan="3">الكمية</th><th colspan="3">عدد العمال</th><th colspan="3">الإنتاج بالساعة (كل العمال)</th><th colspan="3">الساعات</th></tr>
+        <tr><th>حمزة</th><th>أم محمد</th><th>الفرق</th><th>حمزة</th><th>أم محمد</th><th>الفرق</th><th>حمزة</th><th>أم محمد</th><th>الفرق</th><th>حمزة</th><th>أم محمد</th><th>الفرق</th></tr></thead>
+        <tbody id="recBody"></tbody></table></div>
     </div>
   </div>
 </main>
@@ -267,7 +283,7 @@ async function suggest() {
 async function start() {
   const j = await suggest();
   $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role === 'hours';
-  $('toDaily').hidden = !j.daily; $('tKpi').hidden = !j.admin;
+  $('toDaily').hidden = !j.daily; $('tKpi').hidden = !j.admin; $('tRec').hidden = !j.admin;
   setupSpec();
   // مشاهد بس (زي المشرف اللي انعطى صلاحية عرض): الجدول بدون فورم التسجيل
   if (j.viewOnly) { $('tAdd').hidden = true; $('out').hidden = j.role !== 'hours'; tab('view'); return; }
@@ -367,14 +383,58 @@ $('date').addEventListener('change', () => { $('msg').textContent = ''; if ($('d
 // ── تبويب «عرض»: كل السجلات بنفس شكل الشيت، الأحدث فوق ──
 const DAYS = ['الاحد', 'الاثنين', 'الثلاثاء', 'الاربعاء', 'الخميس', 'الجمعة', 'السبت'];
 function tab(v) {
-  $('tAdd').setAttribute('aria-pressed', v === 'add'); $('tView').setAttribute('aria-pressed', v === 'view'); $('tKpi').setAttribute('aria-pressed', v === 'kpi');
-  $('vAdd').hidden = v !== 'add'; $('vView').hidden = v !== 'view'; $('vKpi').hidden = v !== 'kpi';
+  $('tAdd').setAttribute('aria-pressed', v === 'add'); $('tView').setAttribute('aria-pressed', v === 'view'); $('tKpi').setAttribute('aria-pressed', v === 'kpi'); $('tRec').setAttribute('aria-pressed', v === 'rec');
+  $('vAdd').hidden = v !== 'add'; $('vView').hidden = v !== 'view'; $('vKpi').hidden = v !== 'kpi'; $('vRec').hidden = v !== 'rec';
   document.body.classList.toggle('wide', v !== 'add');
-  if (v === 'view') loadSheet(); else if (v === 'kpi') loadKpi(); else load();
+  if (v === 'view') loadSheet(); else if (v === 'kpi') loadKpi(); else if (v === 'rec') loadRec(); else load();
 }
 $('tAdd').onclick = () => tab('add');
 $('tView').onclick = () => tab('view');
 $('tKpi').onclick = () => tab('kpi');
+$('tRec').onclick = () => tab('rec');
+
+// ── تبويب «المطابقة» (للمدير بس): حمزة مقابل أم محمد لكل يوم + أمر عمل ──
+let rec = null;
+const REC = { ok: ['مطابق', '#cfe9c4'], mismatch: ['في فرق', '#f4b6a6'], no_ops: ['ناقص عند حمزة', '#e6e9eb'], no_hours: ['ناقص عند أم محمد', '#fde7b0'] };
+async function loadRec() {
+  const f = $('rFrom').value, t = $('rTo').value;
+  if (f && t && f > t) { $('rInfo').textContent = 'بداية الفترة بعد نهايتها'; return; }
+  $('recBody').innerHTML = '<tr><td colspan="15" class="empty">جاري التحميل…</td></tr>';
+  rec = await api(`api/hours/reconcile?from=${f}&to=${t}`);
+  if (!f && /^\d{4}-/.test(rec.from)) $('rFrom').value = rec.from;
+  renderRec();
+}
+$('rGo').onclick = loadRec;
+$('rBad').onchange = () => rec && renderRec();
+function renderRec() {
+  const tol = rec.tol, v = x => (x == null ? '—' : x);
+  const cnt = s => rec.rows.filter(r => r.status === s).length;
+  $('rInfo').textContent = `${rec.rows.length} سطر · مطابق ${cnt('ok')} · فرق ${cnt('mismatch')} · ناقص عند حمزة ${cnt('no_ops')} · ناقص عند أم محمد ${cnt('no_hours')}`;
+  const list = $('rBad').checked ? rec.rows.filter(r => r.status !== 'ok') : rec.rows;
+  const cellP = d => (d == null ? '<td>—</td>' : `<td dir="ltr" style="background:${Math.abs(d) > tol ? '#f4b6a6' : '#cfe9c4'}">${pct(d)}</td>`);
+  const cellN = d => (d == null ? '<td>—</td>' : `<td dir="ltr" style="background:${d ? '#f4b6a6' : '#cfe9c4'}">${d > 0 ? '+' : ''}${d}</td>`);
+  $('recBody').innerHTML = list.map((r, i) => {
+    const O = r.ops || {}, H = r.hours || {}, d = r.diff || {}, [label, bg] = REC[r.status], [y, m, dd] = r.date.split('-');
+    return `<tr class="rrow" data-i="${rec.rows.indexOf(r)}" style="cursor:pointer"><td>${+dd}/${+m}/${y}</td><td>${esc(r.work_order)}</td><td style="background:${bg}">${label}</td>
+      <td>${v(O.qty)}</td><td>${v(H.qty)}</td>${r.diff ? cellP(d.qty) : '<td>—</td>'}
+      <td>${v(O.workers)}</td><td>${v(H.workers)}</td>${r.diff ? cellN(d.workers) : '<td>—</td>'}
+      <td>${v(O.per_hour)}</td><td>${v(H.per_hour)}</td>${r.diff ? cellP(d.per_hour) : '<td>—</td>'}
+      <td>${v(O.hours)}</td><td>${v(H.hours)}</td>${r.diff ? cellP(d.hours) : '<td>—</td>'}</tr>`;
+  }).join('') || '<tr><td colspan="15" class="empty">ما في بيانات</td></tr>';
+}
+$('recBody').onclick = e => {
+  const tr = e.target.closest('tr.rrow'); if (!tr) return;
+  const nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains('rdet')) { nx.remove(); return; }
+  const r = rec.rows[+tr.dataset.i], O = r.ops, H = r.hours;
+  const ops = !O ? '<p class="note">حمزة ما سجّل عمليات لهاد الأمر بهاد اليوم.</p>'
+    : `<b>حمزة (العمليات)</b><table class="kpi"><tr><th>القسم</th><th>العملية</th><th>المنتج</th><th>العمال</th><th>بالساعة</th><th>الكمية</th><th>الساعات</th><th>سجّلها</th></tr>`
+      + O.rows.map(o => `<tr><td>${esc(o.dept || '')}</td><td>${esc(o.name || '')}</td><td>${esc(o.product || '')}</td><td>${o.workers}</td><td>${o.per_hour}</td><td>${o.qty ?? '—'}</td><td>${o.hours ?? '—'}</td><td>${esc(o.by || '')}</td></tr>`).join('') + '</table>';
+  const hrs = !H ? '<p class="note">أم محمد ما سجّلت سطور لهاد الأمر بهاد اليوم.</p>'
+    : `<b>أم محمد (ساعات العمل)</b>${H.product ? ` <small>${esc(H.product)}</small>` : ''}<table class="kpi"><tr><th>الاسم</th><th>الساعات</th><th>الكمية</th></tr>`
+      + H.rows.map(x => `<tr><td class="l">${esc(x.name)}</td><td>${hm(x.minutes)}</td><td>${x.qty ?? '—'}</td></tr>`).join('') + '</table>';
+  tr.insertAdjacentHTML('afterend', `<tr class="rdet"><td colspan="15" style="text-align:start;background:#fafbfb"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div>${ops}</div><div>${hrs}</div></div></td></tr>`);
+};
 
 // ── تبويب «الأداء» (للمدير بس): كل أسبوع مين فوق/عند/تحت المعدل ──
 let kpi = null, week = '';
