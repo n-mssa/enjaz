@@ -163,12 +163,13 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
   <h2 id="opTitle">عملية جديدة</h2>
   <div class="grid g3">
     <div><label class="fl" for="f_shift">الشفت</label><input type="text" id="f_shift" list="l_shift" dir="ltr" style="text-align:center"></div>
-    <div><label class="fl" for="f_line">اسم الخط / الماكينة</label><input type="text" id="f_line" list="l_line"></div>
+    <div><label class="fl" for="f_line" id="lineLabel">اسم الخط / الماكينة</label><input type="text" id="f_line" list="l_line"></div>
     <div><label class="fl" for="f_job_no">رقم العمل</label><input type="text" id="f_job_no" dir="ltr"></div>
   </div>
   <div class="grid g2">
     <div><label class="fl" for="f_product">اسم المنتج</label><input type="text" id="f_product" list="l_product"></div>
-    <div><label class="fl" for="f_operation">العملية <small>(مثال: تسكير قاعدة، تكعيب)</small></label><input type="text" id="f_operation" list="l_operation"></div>
+    <div><label class="fl" for="f_operation" id="opLabel">العملية <small>(مثال: تسكير قاعدة، تكعيب)</small></label><input type="text" id="f_operation" list="l_operation">
+      <select id="f_machine" hidden aria-label="الماكينة"></select></div>
   </div>
   <div class="grid g4">
     <div><label class="fl" for="f_quantity">الكمية المنتجة</label><input type="text" id="f_quantity" inputmode="numeric" dir="ltr"></div>
@@ -390,8 +391,28 @@ function openOp(row) {
   for (const k of FIELDS) $('f_' + k).value = row ? (row[k] ?? '') : KEEP.includes(k) ? (last?.[k] ?? (k === 'shift' ? 'A' : '')) : '';
   $('opTitle').textContent = row ? `تعديل «${row.operation}»` : `عملية جديدة · ${secName()} · ${dname(date)}`;
   $('opAgain').hidden = !!row; $('opErr').textContent = ''; calc();
-  $('opOver').classList.add('on'); $('opOver').scrollTop = 0; $('f_operation').focus();
+  setMachine();
+  $('opOver').classList.add('on'); $('opOver').scrollTop = 0; (isMachines() ? $('f_machine') : $('f_operation')).focus();
 }
+// قسم سراج (الطباعة): العملية = الماكينة، بتنختار من قائمة بدل ما تنكتب
+const MACHINES = ['ماكينة سولفان 8000 فيدر A - JNB', 'ماكينة سولفان 8000 فيدر B - JNB', 'سولفان 102*90', 'ماكينة سبوت فيدر 52*72',
+  'سبوت 102*75 UV + حراري بارد', 'سبوت يدوي', 'تيبو 30*43', 'ماكينة قص دبابة 78*108 - هاند بلاند', 'سلندر حراري 55*77 - Heidelberg',
+  'سلندر حراري 64*90 - Heidelberg', 'ماكينة قص 105*75 BRAUSSE', 'Automatic Die Cutting Machine BHT-1060', 'سلندر قص 56*77 - Heidelberg',
+  'سلندر قص 54*72 - Heidelberg', 'ماكينة طباعة وقص الشبر', 'ماكينة تغرية', 'ماكينة تشكيل قوالب الشوكولاته و الحلويات', 'مقطع قص كرتون WOHLENBERG'];
+const isMachines = () => secName() === 'سراج';
+function setMachine() {
+  const on = isMachines(), cur = $('f_operation').value.trim();
+  $('f_operation').hidden = on; $('f_machine').hidden = !on;
+  $('opLabel').innerHTML = on ? 'الماكينة' : 'العملية <small>(مثال: تسكير قاعدة، تكعيب)</small>';
+  $('opLabel').htmlFor = on ? 'f_machine' : 'f_operation';
+  $('lineLabel').textContent = on ? 'اسم الخط' : 'اسم الخط / الماكينة';
+  if (!on) return;
+  // سطر قديم مكتوب باليد بيضل ظاهر كخيار عشان ما يضيع
+  const list = cur && !MACHINES.includes(cur) ? [cur, ...MACHINES] : MACHINES;
+  $('f_machine').innerHTML = '<option value="">اختار الماكينة…</option>' + list.map(m => `<option>${esc(m)}</option>`).join('');
+  $('f_machine').value = cur;
+}
+$('f_machine').onchange = () => { $('f_operation').value = $('f_machine').value; };
 $('addOp').onclick = () => openOp();
 $('opCancel').onclick = () => $('opOver').classList.remove('on');
 $('ops').addEventListener('click', async e => {
@@ -425,7 +446,7 @@ async function saveOp(again) {
     await api(editing ? 'daily/entries/' + editing : 'daily/entries', { method: editing ? 'PUT' : 'POST', body });
     toast(editing ? 'انحفظ التعديل ✓' : `انضافت «${body.operation.trim()}» ✓`);
     await loadDay();
-    if (again) { for (const k of FIELDS) if (!KEEP.includes(k)) $('f_' + k).value = ''; calc(); $('f_operation').focus(); }
+    if (again) { for (const k of FIELDS) if (!KEEP.includes(k)) $('f_' + k).value = ''; calc(); setMachine(); (isMachines() ? $('f_machine') : $('f_operation')).focus(); }
     else $('opOver').classList.remove('on');
   } catch (err) { $('opErr').textContent = err.message; }
   $('opSave').disabled = $('opAgain').disabled = false;
