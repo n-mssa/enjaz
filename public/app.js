@@ -223,7 +223,7 @@ function renderUsers() {
   $('ulist').innerHTML = users.map((u, i) => `<div class="ucard" style="--i:${i}"><div>
       <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${{ admin: 'مدير', hours: 'صفحات محددة', machine: 'نموذج قسم بس' }[u.role] || 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
       <div class="meta"><span dir="ltr">${esc(u.username)}</span>${u.role === 'hours' || u.role === 'machine' ? '' : `<span>${u.ops_count} عملية</span>`}</div>
-      ${u.role === 'machine' ? `<div class="meta"><span class="tag">${esc(sectionList.find(x => u.sections.includes(x.id))?.name || '')}</span>${u.machine ? `<span class="tag">${esc(u.machine)}</span>` : ''}${u.perms.includes('hours_edit') ? '<span class="tag">ساعات العمل</span>' : ''}</div>` : u.role === 'admin' ? '' : `<div class="meta">${permList.filter(p => u.perms.includes(p.key)).map(p => `<span class="tag">${esc(p.label)}</span>`).join('') || '<span>بدون صفحات إضافية</span>'}</div>`}</div>
+      ${u.role === 'machine' ? `<div class="meta"><span class="tag">${esc(sectionList.find(x => u.sections.includes(x.id))?.name || '')}</span>${u.machine ? `<span class="tag">${u.machine === '*' ? 'كل الماكينات' : esc(u.machine)}</span>` : ''}${u.perms.includes('hours_edit') ? '<span class="tag">ساعات العمل</span>' : ''}</div>` : u.role === 'admin' ? '' : `<div class="meta">${permList.filter(p => u.perms.includes(p.key)).map(p => `<span class="tag">${esc(p.label)}</span>`).join('') || '<span>بدون صفحات إضافية</span>'}</div>`}</div>
     <div class="ubtns"><button data-a="edit" data-id="${u.id}">تعديل</button>${u.id === me.id ? '' : `<button data-a="toggle" data-id="${u.id}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></div>`).join('');
 }
 function setRole(r) {
@@ -244,8 +244,8 @@ function machVis() {
   $('uMachF').classList.toggle('hidden', !list);
   if (!list) return;
   const cur = $('uMach').value || $('uMach').dataset.cur || '';
-  $('uMach').innerHTML = '<option value="">اختار الماكينة…</option>' + list.map(m => `<option>${esc(m)}</option>`).join('');
-  $('uMach').value = list.includes(cur) ? cur : '';
+  $('uMach').innerHTML = '<option value="">اختار الماكينة…</option><option value="*">كل ماكينات القسم (بيختار الماكينة بالنموذج)</option>' + list.map(m => `<option>${esc(m)}</option>`).join('');
+  $('uMach').value = cur === '*' || list.includes(cur) ? cur : '';
 }
 $('uSec1').onchange = () => { $('uMach').value = ''; $('uMach').dataset.cur = ''; machVis(); };
 $('uRole').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) setRole(b.dataset.r); });

@@ -61,6 +61,7 @@ input,select{width:100%;border:2px solid var(--line);background:#fff;border-radi
         <div><label for="job_no">رقم أمر العمل <b class="req">*</b></label><input type="text" id="job_no" dir="ltr" inputmode="numeric"></div>
         <div><label for="product">اسم المنتج <b class="req">*</b></label><input type="text" id="product"></div>
       </div>
+      <div style="margin-bottom:12px" id="pickF" hidden><label for="machPick">الماكينة <b class="req">*</b></label><select id="machPick" style="width:100%;min-height:48px;border:2px solid #d5dde0;border-radius:12px;padding:6px 10px;background:#fff;font:inherit"></select></div>
       <div style="margin-bottom:12px" id="opF" hidden><label for="operation">العملية <b class="req">*</b> <small class="soft">(مثال: تسكير قاعدة، تكعيب)</small></label><input type="text" id="operation"></div>
       <div class="grid">
         <div><label for="quantity">الكمية المنتجة <b class="req">*</b></label><input type="text" id="quantity" inputmode="numeric" dir="ltr"></div>
@@ -114,7 +115,9 @@ async function start() {
   const noMach = j.needs_machine && !j.machine;
   $('mach').textContent = j.needs_machine ? (j.machine || 'حسابك مش مربوط بماكينة. احكي مع المدير') : 'قسم ' + j.section;
   $('sub').textContent = `${j.name} · ${j.needs_machine ? j.section + ' · ' : ''}${dname(j.date)}`;
-  $('opF').hidden = j.needs_machine;
+  $('opF').hidden = j.needs_machine || !!j.machines;
+  $('pickF').hidden = !j.machines;
+  if (j.machines) { $('mach').textContent = 'قسم ' + j.section; $('machPick').innerHTML = '<option value="">اختار الماكينة…</option>' + j.machines.map(m => `<option>${esc(m)}</option>`).join(''); }
   const locked = j.status !== 'open';
   $('locked').hidden = !locked; $('f').hidden = locked || noMach;
 }
@@ -127,6 +130,7 @@ $('job_no').addEventListener('change', async () => {
 $('f').onsubmit = async e => {
   e.preventDefault(); $('err').textContent = ''; $('okMsg').hidden = true;
   const body = Object.fromEntries(FIELDS.map(k => [k, $(k).value]));
+  if (!$('pickF').hidden) { if (!$('machPick').value) { $('err').textContent = 'اختار الماكينة'; return; } body.operation = $('machPick').value; }
   $('save').disabled = true;
   try {
     const r = await api('daily/machine', { method: 'POST', body });

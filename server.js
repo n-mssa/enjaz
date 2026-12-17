@@ -422,6 +422,7 @@ async function formAccount(sectionsIn, machineIn) {
   const list = dailyPage.SECTION_MACHINES[sec.name];
   if (!list) return { sections: String(sec.id), machine: '' };
   const m = String(machineIn || '');
+  if (m === '*') return { sections: String(sec.id), machine: '*' }; // كل ماكينات القسم: بيختار بالنموذج
   if (!list.includes(m)) return 'اختار الماكينة (قسم ' + sec.name + ')';
   return { sections: String(sec.id), machine: m };
 }
