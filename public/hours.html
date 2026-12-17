@@ -497,8 +497,8 @@ $('weeks').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { wee
 let sheet = null, sortCol = 'التاريخ', sortDir = -1;
 async function loadSheet() {
   $('sheet').innerHTML = `<tr><td class="empty">جاري التحميل…</td></tr>`;
-  // المدير وأم محمد: كل اسم ملوّن حسب معدل الفرد مقارنة بمعدل نفس أمر العمل بنفس اليوم
-  const [{ rows, notes }, an] = await Promise.all([api('api/hours/all'), canColor ? api('api/hours/kpi') : null]);
+  // كل اللي بيشوف الجدول (المدير، أم محمد، حمزة): كل اسم ملوّن حسب معدل الفرد مقارنة بمعدل نفس أمر العمل بنفس اليوم
+  const [{ rows, notes }, an] = await Promise.all([api('api/hours/all'), api('api/hours/kpi')]);
   $('legend').hidden = !an;
   if (an) $('legend').innerHTML = legendHtml();
   sheet = { rows, notes, an };

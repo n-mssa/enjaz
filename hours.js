@@ -230,7 +230,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   // كل سطر: معدل الفرد = الكمية ÷ عدد الأسماء (الـ + بتفصل بين الأشخاص) ÷ الساعات،
   // ومقارنته بمعدل الفرد لنفس أمر العمل (كل الأيام). وتقرير أسبوعي لكل عاملة.
   // المدير: كل اشي. حساب «ساعات العمل: تسجيل» (أم محمد): ألوان الشيت ومعدلات المنتج بس، بدون تبويب الأداء
-  app.get('/api/hours/kpi', auth, (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'هاي للمدير بس')), wrap(async (req, res) => {
+  app.get('/api/hours/kpi', auth, (req, res, next) => (req.user.role === 'admin' || canView(req.user) ? next() : fail(res, 403, 'هاي للمدير بس')), wrap(async (req, res) => {
     const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
     // فترة يختارها المدير (من / لحد). المعدل بيضل محسوب من كل أيام أمر العمل
     const from = isDate(String(req.query.from || '')) ? req.query.from : null, to = isDate(String(req.query.to || '')) ? req.query.to : null;
