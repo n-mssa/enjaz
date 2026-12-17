@@ -312,7 +312,10 @@ function renderDay() {
     ${day.status === 'open' && day.return_note ? `<div class="alert" style="margin:12px 0 0" role="alert"><b>رجع للتعديل:</b> ${esc(day.return_note)}</div>` : ''}
     ${c.submit || c.approve || c.reopen ? `<div class="acts">${c.submit ? '<button type="button" class="btn" data-act="submit">إرسال للاعتماد</button>' : ''}
       ${c.approve ? '<button type="button" class="btn ok" data-act="approve">✓ اعتماد اليوم</button>' : ''}
-      ${c.reopen ? '<button type="button" class="btn ghost" data-act="return">إرجاع للتعديل</button>' : ''}</div>` : ''}`;
+      ${c.reopen ? '<button type="button" class="btn ghost" data-act="return">إرجاع للتعديل</button>' : ''}</div>` : ''}
+    ${me.role === 'admin' && rows.length && sections.length > 1 ? `<div class="acts" style="align-items:center"><span style="font-size:14px;color:var(--soft)">هاد اليوم بالقسم الغلط؟ انقله لـ</span>
+      <select id="mvTo" style="width:auto">${sections.filter(s => s.id !== sec).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+      <button type="button" class="btn ghost sm" id="mvGo" style="min-height:44px">نقل اليوم</button></div>` : ''}`;
   $('kpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div>
     <div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong></div>
     <div><span>ساعات العمل الفعلية</span><strong dir="ltr" style="text-align:end">${hm(t.run_min)}</strong>${t.downtime_min ? `<small>توقف ${hm(t.downtime_min)}</small>` : ''}</div>
@@ -344,6 +347,13 @@ function renderDay() {
 $('status').addEventListener('click', async e => {
   if (e.target.id === 'aSave') {
     try { D = await api(`daily/day/${date}?section=${sec}`, { method: 'PUT', body: { present: $('aP').value, absent: $('aA').value, note: D.day.note } }); renderDay(); toast('انحفظ الحضور ✓'); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  if (e.target.id === 'mvGo') {
+    const to = +$('mvTo').value, name = sections.find(s => s.id === to)?.name;
+    if (!confirm(`تنقل كل عمليات ${dname(date)} من ${secName()} لـ ${name}؟`)) return;
+    try { D = await api(`daily/day/${date}/move?section=${sec}`, { method: 'POST', body: { to } }); sec = to; localStorage.setItem('daily_sec', sec); renderTabs(); renderDay(); toast('انتقل اليوم ✓'); }
     catch (err) { toast(err.message); }
     return;
   }
@@ -431,7 +441,7 @@ async function loadCal() {
   $('mName').textContent = `${MONTHS[m - 1]} ${y}`;
   $('mNext').disabled = month >= today.slice(0, 7);
   let data;
-  try { data = await api(`daily/calendar?month=${month}`); } catch (err) { $('cal').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
+  try { data = await api(`daily/calendar?month=${month}&section=${sec}`); } catch (err) { $('cal').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
   const by = new Map();
   for (const d of data.days) { if (!by.has(d.work_date)) by.set(d.work_date, []); by.get(d.work_date).push(d); }
   const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), n = new Date(Date.UTC(y, m, 0)).getUTCDate();

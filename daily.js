@@ -84,7 +84,9 @@ async function init(pool) {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
   // الأقسام الأساسية: بتنضاف إذا مش موجودة (المدير بيقدر يوقفها أو يغيّر اسمها من «الأقسام»)
-  for (const [i, n] of DEFAULT_SECTIONS.entries()) await pool.query('INSERT IGNORE INTO daily_sections (name, sort_order) VALUES (?,?)', [n, i + 1]);
+  const [have] = await pool.query('SELECT name FROM daily_sections');
+  for (const [i, n] of DEFAULT_SECTIONS.entries())
+    if (!have.some(x => x.name === n)) await pool.query('INSERT INTO daily_sections (name, sort_order) VALUES (?,?)', [n, i + 1]);
 
   // أيام الشيتات الورقية من daily-import.json، كلها معتمدة لأنها أيام خلصت.
   // كل يوم وقسم بينقل مرة وحدة بس (محفوظ بـ daily_imports)، فلما ينضاف شيت جديد للملف بينقل هو بس،
@@ -95,7 +97,35 @@ async function init(pool) {
   const file = path.join(__dirname, 'daily-import.json');
   if (!fs.existsSync(file)) return;
   const days = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const [done] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, section FROM daily_imports");
+  let [done] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, section FROM daily_imports");
+  // تصحيح: يوم انقل قبل لقسم والملف هلأ بيقول قسم تاني (مثلاً شيتات الإناث اللي انحطت بسراج):
+  // بننقل عمليات هداك اليوم من القسم القديم للجديد، إذا الجديد فاضي بهاد اليوم
+  const inFile = new Set(days.map(d => d.work_date + '|' + d.section));
+  let moved = 0;
+  for (const old of done.filter(x => !inFile.has(x.d + '|' + x.section))) {
+    const target = days.find(d => d.work_date === old.d && !done.some(x => x.d === d.work_date && x.section === d.section));
+    if (!target) continue;
+    await pool.query('INSERT IGNORE INTO daily_sections (name, sort_order) VALUES (?, 99)', [target.section]);
+    const [[from]] = await pool.query('SELECT id FROM daily_sections WHERE name=?', [old.section]);
+    const [[to]] = await pool.query('SELECT id FROM daily_sections WHERE name=?', [target.section]);
+    const [[busy]] = from ? await pool.query('SELECT id FROM daily_entries WHERE work_date=? AND section_id=? LIMIT 1', [old.d, to.id]) : [[true]];
+    if (busy) continue;
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query('UPDATE daily_entries SET section_id=? WHERE work_date=? AND section_id=?', [to.id, old.d, from.id]);
+      await conn.query('DELETE FROM daily_days WHERE work_date=? AND section_id=?', [old.d, to.id]);
+      await conn.query('UPDATE daily_days SET section_id=? WHERE work_date=? AND section_id=?', [to.id, old.d, from.id]);
+      await conn.query('DELETE FROM daily_imports WHERE work_date=? AND section=?', [old.d, old.section]);
+      await conn.query('INSERT IGNORE INTO daily_imports VALUES (?,?)', [old.d, target.section]);
+      await conn.commit();
+      moved++;
+    } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+  }
+  if (moved) {
+    console.log(`✓ انتقل ${moved} يوم للقسم الصحيح حسب عنوان الشيت`);
+    [done] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, section FROM daily_imports");
+  }
   const seen = new Set(done.map(x => x.d + '|' + x.section));
   const todo = days.filter(d => !seen.has(d.work_date + '|' + d.section));
   if (!todo.length) return;
@@ -356,6 +386,23 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     await pool.query(`UPDATE daily_days SET status='open', return_note=?, approved_by=NULL, approved_at=NULL WHERE work_date=? AND section_id=?`,
       [note, date, sec]);
     res.json(await dayPayload(date, sec, req.user));
+  });
+
+  // المدير: نقل يوم كامل لقسم تاني (مثلاً شيت انحط بالقسم الغلط)
+  r('post', '/day/:date/move', null, async (req, res) => {
+    const date = parseDate(req.params.date), from = await sectionParam(req, req.query.section), to = await sectionParam(req, req.body?.to);
+    if (from === to) bad(400, 'اختار قسم غير هاد');
+    const [[busy]] = await pool.query('SELECT id FROM daily_entries WHERE work_date=? AND section_id=? LIMIT 1', [date, to]);
+    if (busy) bad(409, 'القسم التاني فيه عمليات بنفس اليوم. انقل أو احذف عملياته أول');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query('UPDATE daily_entries SET section_id=? WHERE work_date=? AND section_id=?', [to, date, from]);
+      await conn.query('DELETE FROM daily_days WHERE work_date=? AND section_id=?', [date, to]);
+      await conn.query('UPDATE daily_days SET section_id=? WHERE work_date=? AND section_id=?', [to, date, from]);
+      await conn.commit();
+    } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+    res.json(await dayPayload(date, to, req.user));
   });
 
   // ── ملخص فترة وتنزيل Excel ──
