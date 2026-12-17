@@ -248,8 +248,9 @@ $('out').onclick = async e => { e.preventDefault(); await api('logout', { method
 
 async function start() {
   let j;
-  try { j = await api('daily/me'); } catch (err) { if (!$('login').hidden) return; document.querySelector('main').innerHTML = `<div class="card empty">${esc(err.message)}</div>`; return; }
+  try { j = await api('daily/me'); } catch (err) { if (!$('login').hidden) return; if (/الماكينة/.test(err.message)) { location.href = 'machine.html'; return; } document.querySelector('main').innerHTML = `<div class="card empty">${esc(err.message)}</div>`; return; }
   me = j.user; today = j.today;
+  api('daily/machines').then(l => { MACHINES = l; }).catch(() => {});
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false;
   $('back').hidden = me.role === 'hours'; $('toHours').hidden = !j.hours; $('secBtn').hidden = me.role !== 'admin';
   sections = await api('daily/sections');
@@ -396,10 +397,7 @@ function openOp(row) {
   $('opOver').classList.add('on'); $('opOver').scrollTop = 0; (isMachines() ? $('f_machine') : $('f_operation')).focus();
 }
 // قسم سراج (الطباعة): العملية = الماكينة، بتنختار من قائمة بدل ما تنكتب
-const MACHINES = ['ماكينة سولفان 8000 فيدر A - JNB', 'ماكينة سولفان 8000 فيدر B - JNB', 'سولفان 102*90', 'ماكينة سبوت فيدر 52*72',
-  'سبوت 102*75 UV + حراري بارد', 'سبوت يدوي', 'تيبو 30*43', 'ماكينة قص دبابة 78*108 - هاند بلاند', 'سلندر حراري 55*77 - Heidelberg',
-  'سلندر حراري 64*90 - Heidelberg', 'ماكينة قص 105*75 BRAUSSE', 'Automatic Die Cutting Machine BHT-1060', 'سلندر قص 56*77 - Heidelberg',
-  'سلندر قص 54*72 - Heidelberg', 'ماكينة طباعة وقص الشبر', 'ماكينة تغرية', 'ماكينة تشكيل قوالب الشوكولاته و الحلويات', 'مقطع قص كرتون WOHLENBERG'];
+let MACHINES = []; // من السيرفر (نفس قائمة حسابات الماكينات)
 const isMachines = () => secName() === 'سراج';
 function setMachine() {
   const on = isMachines(), cur = $('f_operation').value.trim();

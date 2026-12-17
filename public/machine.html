@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج التقرير اليومي — المصنع الوطني</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;--acc:#c4472f;--btn:#de5e49;--ok:#2e7d4f;--okBg:#e3f2e8;--red:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.5 Alexandria,Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit}
+b,strong,h1,h2{font-weight:500}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:12px max(3vw,12px)}
+.top{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px}
+.top img{height:40px}
+h1{margin:0;font-size:22px;flex:1}
+.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;border:0;cursor:pointer}
+main{max-width:760px;margin:auto;padding:14px 12px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.mach{font-size:20px;font-weight:500}
+.soft{color:var(--soft);font-size:15px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:12px}
+label{display:block;font-size:15px;margin-bottom:4px}
+.req{color:#c0392b;font-weight:700}
+input,select{width:100%;border:2px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;min-height:50px}
+.btn{border:0;border-radius:12px;min-height:54px;padding:0 20px;font-weight:500;background:var(--btn);color:#fff;width:100%;font-size:19px;cursor:pointer}
+.btn:disabled{opacity:.6}
+.err{color:var(--red);min-height:1.5em;margin:8px 0}
+.ok{background:var(--okBg);color:var(--ok);border-radius:12px;padding:12px;margin-bottom:12px;font-weight:500}
+.locked{background:#fff3d6;color:#8a5a00;border-radius:12px;padding:12px}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <img src="logo_white.svg" alt="المصنع الوطني">
+  <h1>نموذج التقرير اليومي</h1>
+  <button class="dl" id="out" hidden>خروج</button>
+</div></header>
+<main>
+  <form id="login" class="card" hidden>
+    <div style="margin-bottom:10px"><label for="lu">اسم المستخدم</label><input type="text" id="lu" autocomplete="username" autocapitalize="none" dir="ltr"></div>
+    <div style="margin-bottom:10px"><label for="lp">كلمة السر</label><input type="password" id="lp" autocomplete="current-password" dir="ltr"></div>
+    <button class="btn">دخول</button>
+    <div class="err" id="lmsg"></div>
+  </form>
+
+  <div id="app" hidden>
+    <div class="card">
+      <div class="mach" id="mach"></div>
+      <div class="soft" id="sub"></div>
+    </div>
+    <div class="ok" id="okMsg" hidden></div>
+    <div class="locked" id="locked" hidden>تقرير اليوم مبعوث للاعتماد أو معتمد، فما بتقدر تضيف عليه. احكي مع المشرف.</div>
+    <form id="f" class="card" novalidate autocomplete="off">
+      <div class="grid">
+        <div><label for="job_no">رقم أمر العمل <b class="req">*</b></label><input type="text" id="job_no" dir="ltr" inputmode="numeric"></div>
+        <div><label for="product">اسم المنتج <b class="req">*</b></label><input type="text" id="product"></div>
+      </div>
+      <div style="margin-bottom:12px" id="opF" hidden><label for="operation">العملية <b class="req">*</b> <small class="soft">(مثال: تسكير قاعدة، تكعيب)</small></label><input type="text" id="operation"></div>
+      <div class="grid">
+        <div><label for="quantity">الكمية المنتجة <b class="req">*</b></label><input type="text" id="quantity" inputmode="numeric" dir="ltr"></div>
+        <div><label for="workers">عدد العمال <b class="req">*</b></label><input type="text" id="workers" inputmode="numeric" dir="ltr"></div>
+      </div>
+      <div class="grid">
+        <div><label for="start_time">بدء العمل <b class="req">*</b></label><input type="time" id="start_time" dir="ltr"></div>
+        <div><label for="end_time">انهاء العمل <b class="req">*</b></label><input type="time" id="end_time" dir="ltr"></div>
+        <div><label for="downtime_min">مدة التوقف (دقيقة)</label><input type="text" id="downtime_min" inputmode="numeric" dir="ltr"></div>
+      </div>
+      <div class="grid">
+        <div><label for="waste_operational">تالف تشغيلي</label><input type="text" id="waste_operational" inputmode="numeric" dir="ltr"></div>
+        <div><label for="waste_external">تالف خارجي <small class="soft">(مراحل سابقة)</small></label><input type="text" id="waste_external" inputmode="numeric" dir="ltr"></div>
+      </div>
+      <div class="grid">
+        <div><label for="shift">الشفت</label><input type="text" id="shift" dir="ltr" value="A"></div>
+        <div><label for="item_status">الحالة</label><select id="item_status"><option value="">—</option><option value="WP">WP نصف مصنع</option><option value="FG">FG جاهز</option></select></div>
+      </div>
+      <div style="margin-bottom:12px"><label for="note">ملاحظات / NCMR</label><input type="text" id="note"></div>
+      <div class="err" id="err"></div>
+      <button class="btn" id="save">حفظ</button>
+    </form>
+  </div>
+</main>
+<script>
+// حساب «نموذج قسم بس»: نموذج واحد لقسمه (وبسراج لماكينته) بتاريخ اليوم. ما في عرض لأي سجل قديم.
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FIELDS = ['job_no', 'product', 'operation', 'quantity', 'workers', 'start_time', 'end_time', 'downtime_min', 'waste_operational', 'waste_external', 'shift', 'item_status', 'note'];
+async function api(url, opt = {}) {
+  const r = await fetch('api/' + url, { method: opt.method || 'GET', credentials: 'same-origin',
+    headers: opt.body ? { 'Content-Type': 'application/json' } : {}, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== 'login') { showLogin(); throw new Error(j.error || 'لازم تسجّل دخول'); }
+  if (!r.ok) { const e = new Error(j.error || 'صار خطأ'); e.status = r.status; throw e; }
+  return j;
+}
+function showLogin() { $('app').hidden = true; $('out').hidden = true; $('login').hidden = false; $('lu').focus(); }
+$('login').onsubmit = async e => {
+  e.preventDefault(); $('lmsg').textContent = '';
+  try { await api('login', { method: 'POST', body: { username: $('lu').value.trim(), password: $('lp').value } }); $('lp').value = ''; start(); }
+  catch (err) { $('lmsg').textContent = err.message; }
+};
+$('out').onclick = async () => { await api('logout', { method: 'POST' }).catch(() => {}); showLogin(); };
+const dname = d => { const [y, m, dd] = d.split('-'); return `${['الاحد', 'الاثنين', 'الثلاثاء', 'الاربعاء', 'الخميس', 'الجمعة', 'السبت'][new Date(d + 'T00:00:00Z').getUTCDay()]} ${+dd}/${+m}/${y}`; };
+async function start() {
+  let j;
+  try { j = await api('daily/machine'); }
+  catch (err) { if (err.status === 403) location.href = './'; else if (err.status === 400) { $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; $('mach').textContent = err.message; $('f').hidden = true; } return; }
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false;
+  const noMach = j.needs_machine && !j.machine;
+  $('mach').textContent = j.needs_machine ? (j.machine || 'حسابك مش مربوط بماكينة. احكي مع المدير') : 'قسم ' + j.section;
+  $('sub').textContent = `${j.name} · ${j.needs_machine ? j.section + ' · ' : ''}${dname(j.date)}`;
+  $('opF').hidden = j.needs_machine;
+  const locked = j.status !== 'open';
+  $('locked').hidden = !locked; $('f').hidden = locked || noMach;
+}
+for (const k of ['quantity', 'downtime_min', 'waste_operational', 'waste_external']) $(k).addEventListener('input', e => { e.target.value = e.target.value.replace(/[^\d]/g, ''); });
+// رقم أمر العمل معروف: اسم المنتج بيتعبّى لحاله
+$('job_no').addEventListener('change', async () => {
+  const wo = $('job_no').value.trim(); if (!wo || $('product').value.trim()) return;
+  try { const o = await api('orders/' + encodeURIComponent(wo)); if (o.found && (o.product_ops || o.product_hours)) $('product').value = o.product_ops || o.product_hours; } catch {}
+});
+$('f').onsubmit = async e => {
+  e.preventDefault(); $('err').textContent = ''; $('okMsg').hidden = true;
+  const body = Object.fromEntries(FIELDS.map(k => [k, $(k).value]));
+  $('save').disabled = true;
+  try {
+    const r = await api('daily/machine', { method: 'POST', body });
+    $('okMsg').textContent = `انحفظ ✓ · ${r.operation} · رقم أمر العمل ${r.job_no} · الكمية ${r.quantity}`; $('okMsg').hidden = false;
+    for (const k of FIELDS) if (!['shift'].includes(k)) $(k).value = '';
+    window.scrollTo(0, 0);
+  } catch (err) { $('err').textContent = err.message; if (err.status === 409) start(); }
+  finally { $('save').disabled = false; }
+};
+start();
+</script>
+</body>
+</html>

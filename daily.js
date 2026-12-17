@@ -8,6 +8,13 @@ const ExcelJS = require('exceljs');
 const perms = require('./perms');
 
 const DEFAULT_SECTIONS = ['سراج', 'تجليد ذكور', 'تجليد إناث'];
+// ماكينات قسم سراج (الطباعة). العملية بهاد القسم = الماكينة. وحسابات «ماكينة» كل واحد مربوط بوحدة منها.
+const MACHINE_SECTION = 'سراج';
+const MACHINES = ['ماكينة سولفان 8000 فيدر A - JNB', 'ماكينة سولفان 8000 فيدر B - JNB', 'سولفان 102*90', 'ماكينة سبوت فيدر 52*72',
+  'سبوت 102*75 UV + حراري بارد', 'سبوت يدوي', 'تيبو 30*43', 'ماكينة قص دبابة 78*108 - هاند بلاند', 'سلندر حراري 55*77 - Heidelberg',
+  'سلندر حراري 64*90 - Heidelberg', 'ماكينة قص 105*75 BRAUSSE', 'Automatic Die Cutting Machine BHT-1060', 'سلندر قص 56*77 - Heidelberg',
+  'سلندر قص 54*72 - Heidelberg', 'ماكينة طباعة وقص الشبر', 'ماكينة تغرية', 'ماكينة تشكيل قوالب الشوكولاته و الحلويات', 'مقطع قص كرتون WOHLENBERG'];
+const ammanDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Amman' });
 const COLS = ['shift', 'line', 'product', 'job_no', 'operation', 'quantity', 'start_time', 'end_time', 'downtime_min',
   'waste_operational', 'waste_external', 'workers', 'line_lead', 'item_status', 'note'];
 
@@ -42,6 +49,17 @@ function totalsOf(rows) {
 }
 
 async function init(pool) {
+  // نوع حساب جديد «machine» (مشغّل ماكينة بسراج) + عمود الماكينة. إضافة بس، ما بيتغيّر أي حساب موجود.
+  const [[col]] = await pool.query(`SELECT COLUMN_TYPE t FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='role'`);
+  if (col && !col.t.includes("'machine'")) {
+    await pool.query("ALTER TABLE users MODIFY role ENUM('admin','supervisor','hours','machine') NOT NULL DEFAULT 'supervisor'");
+    console.log('✓ انضاف نوع حساب «ماكينة»');
+  }
+  const [[{ mc }]] = await pool.query(
+    "SELECT COUNT(*) mc FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='machine'");
+  if (mc === 0) await pool.query("ALTER TABLE users ADD COLUMN machine VARCHAR(150) NOT NULL DEFAULT ''");
+
   await pool.query(`CREATE TABLE IF NOT EXISTS daily_sections (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(60) NOT NULL UNIQUE,
@@ -180,6 +198,36 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   };
   const sectionFilter = async req => (req.query.section ? [await sectionParam(req, req.query.section)] : await userSectionIds(req.user));
   const inList = ids => (ids.length ? ids : [0]);
+
+  // قائمة ماكينات سراج (لنموذج التقرير ولصفحة المستخدمين)
+  app.get('/api/daily/machines', auth, (req, res) => res.json(MACHINES));
+
+  // ── حساب «نموذج قسم بس» (role = machine): بيعبّي نموذج التقرير لقسمه بس، بتاريخ اليوم، وما بيشوف أي سجل.
+  // بقسم سراج مربوط بماكينة وحدة (العملية = الماكينة). بباقي الأقسام بيكتب العملية.
+  const onlyForm = (req, res, next) => (req.user.role === 'machine' ? next() : fail(res, 403, 'هاي لحسابات النموذج بس'));
+  const formSection = async u => {
+    const id = Number(String(u.sections || '').split(',').filter(Boolean)[0]);
+    const [[sec]] = id ? await pool.query('SELECT id, name FROM daily_sections WHERE id=?', [id])
+      : await pool.query('SELECT id, name FROM daily_sections WHERE name=?', [MACHINE_SECTION]); // حسابات الماكينات القديمة بدون قسم
+    if (!sec) bad(400, 'حسابك مش مربوط بقسم. احكي مع المدير');
+    return { ...sec, machines: sec.name === MACHINE_SECTION };
+  };
+  app.get('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
+    const date = ammanDate(), sec = await formSection(req.user);
+    const [[d]] = await pool.query('SELECT status FROM daily_days WHERE work_date=? AND section_id=?', [date, sec.id]);
+    res.json({ name: req.user.full_name, section: sec.name, machine: sec.machines ? req.user.machine : '', needs_machine: sec.machines, date, status: d?.status || 'open' });
+  }));
+  app.post('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
+    const date = ammanDate(), sec = await formSection(req.user);
+    if (sec.machines && !req.user.machine) bad(400, 'حسابك مش مربوط بماكينة. احكي مع المدير');
+    await assertOpen(date, sec.id);
+    const e = parseEntry({ ...(req.body || {}), ...(sec.machines ? { operation: req.user.machine } : {}) });
+    await ensureDay(date, sec.id);
+    const [x] = await pool.query('INSERT INTO daily_entries SET ?', { work_date: date, section_id: sec.id, created_by: req.user.id, ...e });
+    const out = (await loadRows('o.id=?', [x.insertId]))[0];
+    await audit.log(req, 'daily', 'add', x.insertId, null, entrySnap(out), entryLabel(out));
+    res.status(201).json({ ok: true, quantity: out.quantity, job_no: out.job_no, operation: out.operation });
+  }));
 
   r('get', '/sections', VIEW, async (req, res) => {
     const mine = await userSectionIds(req.user);
@@ -489,4 +537,4 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   });
 }
 
-module.exports = { init, routes, computeRow, totalsOf, spanMinutes };
+module.exports = { init, routes, computeRow, totalsOf, spanMinutes, MACHINES, MACHINE_SECTION };

@@ -160,7 +160,7 @@ app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }))
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 const fail = (res, code, msg) => res.status(code).json({ error: msg });
 const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: COOKIE_SECURE === 'true', maxAge: 12 * 3600 * 1000 };
-const publicUser = u => ({ id: u.id, username: u.username, full_name: u.full_name, role: u.role, active: !!u.active,
+const publicUser = u => ({ id: u.id, username: u.username, full_name: u.full_name, role: u.role, active: !!u.active, machine: u.machine || '',
   perms: perms.permsOf(u), sections: String(u.sections || '').split(',').filter(Boolean).map(Number) });
 
 // ── الدخول ──
@@ -203,6 +203,9 @@ const auth = wrap(async (req, res, next) => {
   // حساب «صفحات محددة» (role = hours) بيوصل بس لساعات العمل والتقرير اليومي، وكل صفحة حسب الصلاحيات المعلّمة إله
   if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|daily(\/|$)|orders\/[^/]+$|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
     return fail(res, 403, 'هاد الحساب لصفحات محددة بس');
+  // حساب «ماكينة» (مشغّل بسراج): بس نموذج ماكينته
+  if (u.role === 'machine' && !/^\/api\/(daily\/machines?|orders\/[^/]+|me|me\/password)$/.test(req.originalUrl.split('?')[0]))
+    return fail(res, 403, 'هاد الحساب لتسجيل الماكينة بس');
   req.user = u;
   next();
 });
@@ -405,19 +408,34 @@ app.get('/api/users', auth, adminOnly, wrap(async (req, res) => {
   res.json({ users: rows.map(u => ({ ...publicUser(u), ops_count: u.ops_count })), perms: perms.PERMS, sections: secs });
 }));
 
+// حساب «نموذج قسم بس»: قسم واحد، وإذا القسم سراج لازم ماكينة
+async function formAccount(sectionsIn, machineIn) {
+  const ids = (Array.isArray(sectionsIn) ? sectionsIn : []).map(Number).filter(Boolean);
+  if (ids.length !== 1) return 'اختار قسم واحد بس لحساب النموذج';
+  const [[sec]] = await pool.query('SELECT id, name FROM daily_sections WHERE id=?', [ids[0]]);
+  if (!sec) return 'اختار القسم';
+  if (sec.name !== dailyPage.MACHINE_SECTION) return { sections: String(sec.id), machine: '' };
+  const m = String(machineIn || '');
+  if (!dailyPage.MACHINES.includes(m)) return 'اختار الماكينة (قسم سراج)';
+  return { sections: String(sec.id), machine: m };
+}
+
 app.post('/api/users', auth, adminOnly, wrap(async (req, res) => {
   const username = String(req.body.username || '').trim();
   const full_name = String(req.body.full_name || '').trim().slice(0, 100);
   const password = String(req.body.password || '');
-  const role = ['admin', 'hours'].includes(req.body.role) ? req.body.role : 'supervisor';
-  const p = perms.cleanPerms(req.body.perms), sections = cleanSections(req.body.sections);
+  const role = ['admin', 'hours', 'machine'].includes(req.body.role) ? req.body.role : 'supervisor';
+  const form = role === 'machine' ? await formAccount(req.body.sections, req.body.machine) : null;
+  if (typeof form === 'string') return fail(res, 400, form);
+  const machine = form ? form.machine : '';
+  const p = form ? '' : perms.cleanPerms(req.body.perms), sections = form ? form.sections : cleanSections(req.body.sections);
   if (!/^[A-Za-z0-9_.\-]{3,50}$/.test(username)) return fail(res, 400, 'اسم المستخدم: 3 أحرف أو أكثر، إنجليزي وأرقام بس');
   if (!full_name) return fail(res, 400, 'اكتب الاسم الكامل');
   if (password.length < 6) return fail(res, 400, 'كلمة السر لازم 6 أحرف أو أكثر');
   try {
-    const [r] = await pool.query('INSERT INTO users (username, full_name, password_hash, role, perms, sections) VALUES (?,?,?,?,?,?)',
-      [username, full_name, await bcrypt.hash(password, 10), role, p, sections]);
-    await audit.log(req, 'users', 'add', r.insertId, null, { username, full_name, role, perms: p, sections }, username);
+    const [r] = await pool.query('INSERT INTO users (username, full_name, password_hash, role, perms, sections, machine) VALUES (?,?,?,?,?,?,?)',
+      [username, full_name, await bcrypt.hash(password, 10), role, p, sections, machine]);
+    await audit.log(req, 'users', 'add', r.insertId, null, { username, full_name, role, perms: p, sections, machine }, username);
     res.status(201).json({ id: r.insertId });
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') return fail(res, 400, 'اسم المستخدم مستخدم قبل');
@@ -435,10 +453,17 @@ app.put('/api/users/:id', auth, adminOnly, wrap(async (req, res) => {
     if (!n) return fail(res, 400, 'اكتب الاسم الكامل');
     set.full_name = n;
   }
-  if (req.body.role !== undefined) set.role = ['admin', 'hours'].includes(req.body.role) ? req.body.role : 'supervisor';
+  if (req.body.role !== undefined) set.role = ['admin', 'hours', 'machine'].includes(req.body.role) ? req.body.role : 'supervisor';
+  const role = set.role || u.role;
+  if (role === 'machine') {
+    const form = await formAccount(req.body.sections !== undefined ? req.body.sections : String(u.sections || '').split(',').filter(Boolean),
+      req.body.machine !== undefined ? req.body.machine : u.machine);
+    if (typeof form === 'string') return fail(res, 400, form);
+    set.machine = form.machine; set.perms = ''; set.sections = form.sections;
+  } else if (set.role) set.machine = '';
   if (req.body.active !== undefined) set.active = req.body.active ? 1 : 0;
-  if (req.body.perms !== undefined) set.perms = perms.cleanPerms(req.body.perms);
-  if (req.body.sections !== undefined) set.sections = cleanSections(req.body.sections);
+  if (req.body.perms !== undefined && role !== 'machine') set.perms = perms.cleanPerms(req.body.perms);
+  if (req.body.sections !== undefined && role !== 'machine') set.sections = cleanSections(req.body.sections);
   if (req.body.password) {
     if (String(req.body.password).length < 6) return fail(res, 400, 'كلمة السر لازم 6 أحرف أو أكثر');
     set.password_hash = await bcrypt.hash(String(req.body.password), 10);
@@ -447,7 +472,7 @@ app.put('/api/users/:id', auth, adminOnly, wrap(async (req, res) => {
     return fail(res, 400, 'ما بتقدر توقف حسابك أو تشيل صلاحية المدير عن حالك');
   if (!Object.keys(set).length) return res.json({ ok: true });
   await pool.query('UPDATE users SET ? WHERE id=?', [set, id]);
-  { const pick = o => ({ full_name: o.full_name, role: o.role, active: o.active, perms: o.perms, sections: o.sections, ...(set.password_hash ? { password: '' } : {}) });
+  { const pick = o => ({ full_name: o.full_name, role: o.role, active: o.active, perms: o.perms, sections: o.sections, machine: o.machine, ...(set.password_hash ? { password: '' } : {}) });
     await audit.log(req, 'users', 'edit', id, pick(u), { ...pick({ ...u, ...set }), ...(set.password_hash ? { password: 'تغيّرت' } : {}) }, u.username); }
   res.json({ ok: true });
 }));
