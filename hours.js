@@ -1,3 +1,4 @@
+const audit = require('./audit');
 // صفحة ساعات العمل — بنفس أعمدة شيت Excel اللي بينعبّى يدوي، بس الساعات بتنحسب لحالها.
 // بيستعملها حساب من نوع «ساعات العمل» (role = hours) والمدير بس. المشرفين ما بيوصلوها.
 const fs = require('fs');
@@ -182,11 +183,14 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     if (typeof r === 'string') return fail(res, 400, r);
     const [x] = await pool.query('INSERT INTO work_hours SET ?', { ...r, user_id: req.user.id });
     const [[row]] = await pool.query(ROW_SQL + ' WHERE id=?', [x.insertId]);
+    await audit.log(req, 'hours', 'add', x.insertId, null, row, `${row.date} · رقم أمر العمل ${row.work_order} · ${row.name}`);
     res.status(201).json({ row: shape(row) });
   });
 
   g('delete', '/:id', async (req, res) => {
+    const [[old]] = await pool.query(ROW_SQL + ' WHERE id=?', [+req.params.id]);
     const [x] = await pool.query('DELETE FROM work_hours WHERE id=?', [+req.params.id]);
+    if (old) await audit.log(req, 'hours', 'delete', old.id, old, null, `${old.date} · رقم أمر العمل ${old.work_order} · ${old.name}`);
     if (!x.affectedRows) return fail(res, 404, 'السطر مش موجود');
     res.json({ ok: true });
   });
@@ -195,6 +199,8 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     const d = s(req.body.date, 10), wo = s(req.body.work_order, 30);
     if (!isDate(d) || !wo) return fail(res, 400, 'طلب مش مفهوم');
     const t = String(req.body.notes ?? '').trim().slice(0, 2000);
+    const [[old]] = await pool.query('SELECT notes FROM work_hours_notes WHERE work_date=? AND work_order=?', [d, wo]);
+    if ((old?.notes || '') !== t) await audit.log(req, 'notes', old ? (t ? 'edit' : 'delete') : 'add', d + '|' + wo, old ? { notes: old.notes } : null, t ? { notes: t } : null, `${d} · رقم أمر العمل ${wo}`);
     if (t) await pool.query('INSERT INTO work_hours_notes VALUES (?,?,?) ON DUPLICATE KEY UPDATE notes=VALUES(notes)', [d, wo, t]);
     else await pool.query('DELETE FROM work_hours_notes WHERE work_date=? AND work_order=?', [d, wo]);
     res.json({ ok: true });

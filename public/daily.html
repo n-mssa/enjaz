@@ -96,6 +96,7 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
 #login input{min-height:52px;font-size:18px}
 .secs .r{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 [hidden]{display:none!important}
+.req{color:#c0392b;font-weight:700}
 </style>
 </head>
 <body>
@@ -164,23 +165,23 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
   <div class="grid g3">
     <div><label class="fl" for="f_shift">الشفت</label><input type="text" id="f_shift" list="l_shift" dir="ltr" style="text-align:center"></div>
     <div><label class="fl" for="f_line" id="lineLabel">اسم الخط / الماكينة</label><input type="text" id="f_line" list="l_line"></div>
-    <div><label class="fl" for="f_job_no">رقم أمر العمل</label><input type="text" id="f_job_no" dir="ltr"></div>
+    <div><label class="fl" for="f_job_no">رقم أمر العمل <b class="req">*</b></label><input type="text" id="f_job_no" dir="ltr"></div>
   </div>
   <div class="grid g2">
-    <div><label class="fl" for="f_product">اسم المنتج</label><input type="text" id="f_product" list="l_product"></div>
-    <div><label class="fl" for="f_operation" id="opLabel">العملية <small>(مثال: تسكير قاعدة، تكعيب)</small></label><input type="text" id="f_operation" list="l_operation">
+    <div><label class="fl" for="f_product">اسم المنتج <b class="req">*</b></label><input type="text" id="f_product" list="l_product"></div>
+    <div><label class="fl" for="f_operation" id="opLabel">العملية <b class="req">*</b> <small>(مثال: تسكير قاعدة، تكعيب)</small></label><input type="text" id="f_operation" list="l_operation">
       <select id="f_machine" hidden aria-label="الماكينة"></select></div>
   </div>
   <div class="grid g4">
-    <div><label class="fl" for="f_quantity">الكمية المنتجة</label><input type="text" id="f_quantity" inputmode="numeric" dir="ltr"></div>
-    <div><label class="fl" for="f_start_time">بدء العمل</label><input type="time" id="f_start_time" dir="ltr"></div>
-    <div><label class="fl" for="f_end_time">انهاء العمل</label><input type="time" id="f_end_time" dir="ltr"></div>
+    <div><label class="fl" for="f_quantity">الكمية المنتجة <b class="req">*</b></label><input type="text" id="f_quantity" inputmode="numeric" dir="ltr"></div>
+    <div><label class="fl" for="f_start_time">بدء العمل <b class="req">*</b></label><input type="time" id="f_start_time" dir="ltr"></div>
+    <div><label class="fl" for="f_end_time">انهاء العمل <b class="req">*</b></label><input type="time" id="f_end_time" dir="ltr"></div>
     <div><label class="fl" for="f_downtime_min">مدة التوقف <small>(دقيقة)</small></label><input type="text" id="f_downtime_min" inputmode="numeric" dir="ltr"></div>
   </div>
   <div class="grid g4">
     <div><label class="fl" for="f_waste_operational">تالف تشغيلي</label><input type="text" id="f_waste_operational" inputmode="numeric" dir="ltr"></div>
     <div><label class="fl" for="f_waste_external">تالف خارجي <small>(مراحل سابقة)</small></label><input type="text" id="f_waste_external" inputmode="numeric" dir="ltr"></div>
-    <div><label class="fl" for="f_workers">عدد العمال <small>(رقم أو 2+4)</small></label><input type="text" id="f_workers" dir="ltr"></div>
+    <div><label class="fl" for="f_workers">عدد العمال <b class="req">*</b> <small>(رقم أو 2+4)</small></label><input type="text" id="f_workers" dir="ltr"></div>
     <div><label class="fl" for="f_line_lead">مسؤول الخط</label><input type="text" id="f_line_lead" list="l_lead"></div>
   </div>
   <div class="grid g2">
@@ -403,7 +404,7 @@ const isMachines = () => secName() === 'سراج';
 function setMachine() {
   const on = isMachines(), cur = $('f_operation').value.trim();
   $('f_operation').hidden = on; $('f_machine').hidden = !on;
-  $('opLabel').innerHTML = on ? 'الماكينة' : 'العملية <small>(مثال: تسكير قاعدة، تكعيب)</small>';
+  $('opLabel').innerHTML = on ? 'الماكينة <b class="req">*</b>' : 'العملية <b class="req">*</b> <small>(مثال: تسكير قاعدة، تكعيب)</small>';
   $('opLabel').htmlFor = on ? 'f_machine' : 'f_operation';
   $('lineLabel').textContent = on ? 'اسم الخط' : 'اسم الخط / الماكينة';
   if (!on) return;
@@ -432,7 +433,7 @@ $('opForm').addEventListener('input', calc);
 function calc() {
   const a = $('f_start_time').value, z = $('f_end_time').value;
   const qty = +$('f_quantity').value || 0, waste = (+$('f_waste_operational').value || 0) + (+$('f_waste_external').value || 0);
-  if (!isTime(a) || !isTime(z)) { $('calc').textContent = 'اكتب وقت البدء والانتهاء عشان تنحسب ساعات التشغيل ومعدل الإنتاج (اختياري إذا الوقت مش مسجّل).'; return; }
+  if (!isTime(a) || !isTime(z)) { $('calc').textContent = 'اكتب وقت البدء والانتهاء عشان تنحسب ساعات التشغيل ومعدل الإنتاج.'; return; }
   const dur = span(a, z), run = Math.max(0, dur - (+$('f_downtime_min').value || 0));
   $('calc').innerHTML = `ساعات التشغيل <b dir="ltr">${hm(dur)}</b>${+$('f_downtime_min').value ? ` · بعد التوقف <b dir="ltr">${hm(run)}</b>` : ''}`
     + (qty && run ? ` · الإنتاج <b>${fmt(qty / (run / 60))}</b> / ساعة` : '') + (waste ? ` · التالف <b>${fmt(waste)}</b> (${fmt(waste / (qty + waste) * 100)}%)` : '')

@@ -1,3 +1,4 @@
+const audit = require('./audit');
 // التقرير اليومي للعمليات (كشف الانتاج اليومي) — شو انعمل وبقديش وقت وكم تالف، بدون أسماء العمال.
 // كل قسم (سراج، تجليد ذكور…) إله تقرير لحاله بكل يوم. المدخل بيعبّي اليوم وبيبعته للاعتماد،
 // والمعتمد بيعتمده أو بيرجّعه مع سبب. اليوم المبعوث أو المعتمد ما بيتعدّل.
@@ -221,20 +222,20 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   const parseEntry = b => {
     const e = {
       shift: text(b.shift, 10, 'الشفت'), line: text(b.line, 60, 'اسم الخط / الماكينة'), product: text(b.product, 150, 'اسم المنتج', true),
-      job_no: text(b.job_no, 30, 'رقم أمر العمل'), operation: text(b.operation, 150, 'العملية', true), workers: text(b.workers, 100, 'عدد العمال'),
+      job_no: text(b.job_no, 30, 'رقم أمر العمل', true), operation: text(b.operation, 150, 'العملية', true), workers: text(b.workers, 100, 'عدد العمال', true),
       line_lead: text(b.line_lead, 60, 'مسؤول الخط'), note: text(b.note, 300, 'الملاحظة'),
     };
     if (b.quantity === '' || b.quantity == null) bad(400, 'اكتب الكمية المنتجة');
     e.quantity = count(b.quantity, 'الكمية المنتجة');
-    const noTimes = !b.start_time && !b.end_time; // مسموح: بعض الشيتات ما فيها وقت
-    if (!noTimes) {
-      if (!isTime(b.start_time)) bad(400, 'وقت البدء مش صحيح');
-      if (!isTime(b.end_time)) bad(400, 'وقت الانتهاء مش صحيح');
-    }
-    e.start_time = noTimes ? null : b.start_time;
-    e.end_time = noTimes ? null : b.end_time;
-    e.downtime_min = noTimes ? 0 : count(b.downtime_min, 'مدة التوقف', 1440);
-    if (!noTimes && e.downtime_min >= spanMinutes(e.start_time, e.end_time)) bad(400, 'مدة التوقف أطول من مدة الشغل');
+    // الوقت إجباري (الأيام القديمة من الشيتات الورقية بس كانت بدون وقت، وهي معتمدة ومقفولة)
+    if (!b.start_time) bad(400, 'اكتب وقت بدء العمل');
+    if (!b.end_time) bad(400, 'اكتب وقت انهاء العمل');
+    if (!isTime(b.start_time)) bad(400, 'وقت البدء مش صحيح');
+    if (!isTime(b.end_time)) bad(400, 'وقت الانتهاء مش صحيح');
+    e.start_time = b.start_time;
+    e.end_time = b.end_time;
+    e.downtime_min = count(b.downtime_min, 'مدة التوقف', 1440);
+    if (e.downtime_min >= spanMinutes(e.start_time, e.end_time)) bad(400, 'مدة التوقف أطول من مدة الشغل');
     e.waste_operational = count(b.waste_operational, 'التالف التشغيلي');
     e.waste_external = count(b.waste_external, 'التالف الخارجي');
     const st = b.item_status ? String(b.item_status).toUpperCase() : null;
@@ -327,7 +328,12 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const absent = b.absent === '' || b.absent == null ? null : count(b.absent, 'عدد الغياب', 100000);
     const note = text(b.note, 500, 'الملاحظة');
     await ensureDay(date, sec);
+    const old = await dayRow(date, sec);
     await pool.query('UPDATE daily_days SET present=?, absent=?, note=? WHERE work_date=? AND section_id=?', [present, absent, note, date, sec]);
+    if (old.present !== present || old.absent !== absent || (old.note || null) !== (note || null)) {
+      const [[s]] = await pool.query('SELECT name FROM daily_sections WHERE id=?', [sec]);
+      await audit.log(req, 'day', 'edit', date + '|' + sec, { present: old.present, absent: old.absent, note: old.note }, { present, absent, note }, `${date} · ${s?.name || sec}`);
+    }
     res.json(await dayPayload(date, sec, req.user));
   });
 
@@ -338,9 +344,18 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const e = parseEntry(b);
     await ensureDay(date, sec);
     const [x] = await pool.query('INSERT INTO daily_entries SET ?', { work_date: date, section_id: sec, created_by: req.user.id, ...e });
-    res.status(201).json((await loadRows('o.id=?', [x.insertId]))[0]);
+    const out = (await loadRows('o.id=?', [x.insertId]))[0];
+    await audit.log(req, 'daily', 'add', x.insertId, null, entrySnap(out), entryLabel(out));
+    res.status(201).json(out);
   });
 
+  // نسخة العملية للسجل
+  const entrySnap = o => o && Object.fromEntries([['work_date', o.work_date], ['section', o.section_name], ...COLS.map(k => [k, o[k]])]);
+  const entryLabel = o => `${o.work_date} · ${o.section_name} · ${o.operation}${o.job_no ? ' · رقم أمر العمل ' + o.job_no : ''}`;
+  const dayLog = async (req, action, date, sec, extra) => {
+    const [[s]] = await pool.query('SELECT name FROM daily_sections WHERE id=?', [sec]);
+    await audit.log(req, 'day', action, date + '|' + sec, null, extra || null, `${date} · ${s?.name || sec}`);
+  };
   const getEntry = async (req, id) => {
     const [[row]] = await pool.query("SELECT id, DATE_FORMAT(work_date,'%Y-%m-%d') work_date, section_id FROM daily_entries WHERE id=?", [+id]);
     if (!row) bad(404, 'العملية مش موجودة');
@@ -350,12 +365,17 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   r('put', '/entries/:id', ['daily_edit'], async (req, res) => {
     const row = await getEntry(req, req.params.id);
     await assertOpen(row.work_date, row.section_id);
-    await pool.query('UPDATE daily_entries SET ?, updated_by=?, updated_at=NOW() WHERE id=?', [parseEntry(req.body || {}), req.user.id, row.id]);
-    res.json((await loadRows('o.id=?', [row.id]))[0]);
+    const e = parseEntry(req.body || {}), old = (await loadRows('o.id=?', [row.id]))[0];
+    await pool.query('UPDATE daily_entries SET ?, updated_by=?, updated_at=NOW() WHERE id=?', [e, req.user.id, row.id]);
+    const out = (await loadRows('o.id=?', [row.id]))[0];
+    await audit.log(req, 'daily', 'edit', row.id, entrySnap(old), entrySnap(out), entryLabel(out));
+    res.json(out);
   });
   r('delete', '/entries/:id', ['daily_edit'], async (req, res) => {
     const row = await getEntry(req, req.params.id);
     await assertOpen(row.work_date, row.section_id);
+    const old = (await loadRows('o.id=?', [row.id]))[0];
+    await audit.log(req, 'daily', 'delete', row.id, entrySnap(old), null, entryLabel(old));
     await pool.query('DELETE FROM daily_entries WHERE id=?', [row.id]);
     res.json({ ok: true });
   });
@@ -369,6 +389,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     await ensureDay(date, sec);
     await pool.query(`UPDATE daily_days SET status='submitted', submitted_by=?, submitted_at=NOW(), approved_by=NULL, approved_at=NULL
       WHERE work_date=? AND section_id=?`, [req.user.id, date, sec]);
+    await dayLog(req, 'submit', date, sec);
     res.json(await dayPayload(date, sec, req.user));
   });
   r('post', '/day/:date/approve', ['daily_approve'], async (req, res) => {
@@ -376,6 +397,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     if ((await dayRow(date, sec)).status !== 'submitted') bad(409, 'بس الأيام المبعوثة للاعتماد بتنعتمد');
     await pool.query(`UPDATE daily_days SET status='approved', approved_by=?, approved_at=NOW(), return_note=NULL WHERE work_date=? AND section_id=?`,
       [req.user.id, date, sec]);
+    await dayLog(req, 'approve', date, sec);
     res.json(await dayPayload(date, sec, req.user));
   });
   // رجوع يوم مبعوث أو معتمد للمدخل، مع السبب
@@ -385,6 +407,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const note = text(req.body?.note, 300, 'سبب الإرجاع', true);
     await pool.query(`UPDATE daily_days SET status='open', return_note=?, approved_by=NULL, approved_at=NULL WHERE work_date=? AND section_id=?`,
       [note, date, sec]);
+    await dayLog(req, 'return', date, sec, { note });
     res.json(await dayPayload(date, sec, req.user));
   });
 
@@ -402,6 +425,8 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
       await conn.query('UPDATE daily_days SET section_id=? WHERE work_date=? AND section_id=?', [to, date, from]);
       await conn.commit();
     } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+    const [[a]] = await pool.query('SELECT name FROM daily_sections WHERE id=?', [from]), [[b2]] = await pool.query('SELECT name FROM daily_sections WHERE id=?', [to]);
+    await audit.log(req, 'day', 'move', date, { section: a?.name }, { section: b2?.name }, `${date} · من ${a?.name} لـ ${b2?.name}`);
     res.json(await dayPayload(date, to, req.user));
   });
 

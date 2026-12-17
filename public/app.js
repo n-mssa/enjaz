@@ -74,6 +74,7 @@ $('nav').addEventListener('click', async e => {
   if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
   if (v === 'hours') { location.href = 'hours.html'; return; }
   if (v === 'daily') { location.href = 'daily.html'; return; }
+  if (v === 'audit') { location.href = 'audit.html'; return; }
   if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
   setView(v);
   if (v === 'users') loadUsers(); else if (v === 'stats') window.loadStats?.(); else loadOps();
