@@ -325,18 +325,27 @@ function analyze(rows, { from = null, to = null } = {}) {
   // نفس المنتج: تفاصيل المنتج (نوع المنتج)، وإذا فاضية وصف المنتج، وإذا فاضي رقم أمر العمل.
   // المفتاح لكل مجموعة (يوم + أمر عمل) عشان كل صفوف المجموعة تنحسب مع بعض.
   const norm = x => String(x || '').toLowerCase().replace(/[،,]/g, ' ').replace(/\s+/g, ' ').trim();
-  const gKey = new Map();
+  // الأيام القديمة اللي ما إلها تفاصيل بتاخذ آخر تفاصيل انكتبت لنفس رقم أمر العمل ونفس وصف المنتج.
+  const gKey = new Map(), latest = new Map(), info = new Map();
   for (const [k, list] of day) {
     const det = list.map(r => norm(r.details)).find(Boolean), prod = list.map(r => norm(r.product)).find(Boolean);
-    gKey.set(k, det ? 'd:' + det : prod ? 'p:' + prod : 'wo:' + list[0].work_order);
+    const same = list[0].work_order + '|' + (prod || ''), date = list[0].date;
+    info.set(k, { det, prod, same });
+    if (det && (!latest.has(same) || latest.get(same).date <= date)) latest.set(same, { det, date });
   }
+  for (const [k, { det, prod, same }] of info) {
+    const d = det || latest.get(same)?.det;
+    gKey.set(k, d ? (det ? 'd:' : 'i:') + d : prod ? 'p:' + prod : 'wo:' + day.get(k)[0].work_order);
+  }
+  // «i:» نفس «d:» بالمقارنة
+  for (const [k, v] of gKey) if (v.startsWith('i:')) { gKey.set(k, 'd:' + v.slice(2)); info.get(k).inherited = true; }
   const prodKey = r => gKey.get(r.date + '|' + r.work_order);
   const groups = {};
   for (const [k, list] of day) {
     const t = sum(list), avg = t.qty / t.hours, pk = gKey.get(k), date = list[0].date;
     const before = usable.filter(r => prodKey(r) === pk && r.date < date), p = sum(before);
     const prev = p.hours ? p.qty / p.hours : null;
-    groups[k] = { basis: pk.slice(0, pk.indexOf(':')), day_avg: r2(avg), prev_avg: prev == null ? null : r2(prev), prev_days: new Set(before.map(r => r.date)).size,
+    groups[k] = { basis: info.get(k).inherited ? 'di' : pk.slice(0, pk.indexOf(':')), day_avg: r2(avg), prev_avg: prev == null ? null : r2(prev), prev_days: new Set(before.map(r => r.date)).size,
       change: prev ? r4(avg / prev - 1) : null };
   }
   const avgOf = r => groups[r.date + '|' + r.work_order]?.day_avg || null;
