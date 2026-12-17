@@ -74,6 +74,7 @@ $('nav').addEventListener('click', async e => {
   if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
   if (v === 'hours') { location.href = 'hours.html'; return; }
   if (v === 'daily') { location.href = 'daily.html'; return; }
+  if (v === 'audit') { location.href = 'audit.html'; return; }
   if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
   setView(v);
   if (v === 'users') loadUsers(); else if (v === 'stats') window.loadStats?.(); else loadOps();
@@ -195,7 +196,7 @@ function render() {
   $('list').innerHTML = list.map((o, i) => {
     const tags = [o.product, o.size, o.mode, o.pieces, o.reinf, o.handle, o.bottom].filter(Boolean).map(t => `<span class="tag">${esc(t)}</span>`).join('');
     const p = pts(teamOf(o), o.workers), mine = o.user_id === me.id;
-    return `<button class="card" style="--i:${Math.min(i, 12)}" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}${o.work_order ? `<span class="wo">أمر عمل ${esc(o.work_order)}</span>` : ''}</div><h3>${esc(o.name)}</h3></div>
+    return `<button class="card" style="--i:${Math.min(i, 12)}" data-id="${o.id}"><div><div class="dept">${esc(o.dept)}${o.work_order ? `<span class="wo">رقم أمر العمل ${esc(o.work_order)}</span>` : ''}</div><h3>${esc(o.name)}</h3></div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
       ${isAdmin() ? `<div class="pts"><strong>${p ?? '—'}</strong><span>نقطة لكل ${esc(o.unit)}</span></div>` : ''}
       <div class="meta"><span>${esc(o.workers)} عامل · ${esc(teamOf(o))} ${esc(o.unit)} بالساعة للكل</span><span>العامل الواحد: ${esc(o.rate)} ${esc(o.unit)} بالساعة</span></div>

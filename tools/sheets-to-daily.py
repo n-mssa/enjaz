@@ -70,7 +70,7 @@ def pick_times(s, e, hours, downtime):
     return default[0], default[1], hours is None or hours == 0
 
 HEADERS = {  # field: header texts (row 5), first match wins
-    'shift': ['الشفت'], 'line': ['اسم الخط / الماكينة', 'اسم الخط'], 'product': ['اسم المنتج'], 'job_no': ['رقم العمل'],
+    'shift': ['الشفت'], 'line': ['اسم الخط / الماكينة', 'اسم الخط'], 'product': ['اسم المنتج'], 'job_no': ['رقم العمل', 'رقم أمر العمل'],
     'quantity': ['الكمية المنتجة'], 'start': ['بدء العمل'], 'end': ['انهاء العمل'], 'hours': ['ساعات التشغيل'],
     'downtime': ['مدة التوقف'], 'w_op': ['تالف تشغيلي'], 'w_ext': ['تالف خارجي (مراحل سابقة)'],
     'workers': ['عدد العمال', 'عدد العمل'], 'line_lead': ['مسؤول الخط / الماكينة', 'مسؤول الخط'],

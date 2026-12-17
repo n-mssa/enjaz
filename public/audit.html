@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سجل التغييرات — المصنع الوطني</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;--acc:#c4472f;--green:#c5e0b4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 15px/1.5 Alexandria,Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit}
+b,strong,h1,th{font-weight:500}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:12px max(3vw,12px)}
+.top{max-width:1400px;margin:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top img{height:42px}
+h1{margin:0;font-size:24px;flex:1}
+.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none}
+main{max-width:1400px;margin:auto;padding:14px max(3vw,10px) 60px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.bar label{display:block;font-size:13px;color:var(--soft)}
+input,select{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;min-height:42px}
+.btn{border:0;border-radius:12px;min-height:42px;padding:0 16px;font-weight:500;background:#de5e49;color:#fff;cursor:pointer}
+.note{color:var(--soft);font-size:14px}
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:calc(100vh - 230px)}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th{background:var(--green);position:sticky;top:0;z-index:1;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top}
+td.t{white-space:nowrap;font-size:13px;color:var(--soft)}
+.act{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;white-space:nowrap}
+.add{background:#cfe9c4}.edit{background:#fde7b0}.delete{background:#f4b6a6}.other{background:#dbe6ee}
+.ch{display:block;font-size:13px}
+.ch s{color:#b3261e}.ch ins{color:#2e7d4f;text-decoration:none;font-weight:500}
+.empty{text-align:center;color:var(--soft);padding:30px}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <img src="logo_white.svg" alt="المصنع الوطني">
+  <h1>سجل التغييرات</h1>
+  <a class="dl" href="./">رجوع للنظام</a>
+</div></header>
+<main>
+  <p class="note">كل إضافة وتعديل وحذف بالنظام: مين عمله، ومتى، وشو كانت القيم قبل وبعد. للمدير بس.</p>
+  <div class="bar">
+    <div><label for="fArea">الصفحة</label><select id="fArea"><option value="">الكل</option></select></div>
+    <div><label for="fAct">العملية</label><select id="fAct"><option value="">الكل</option></select></div>
+    <div><label for="fUser">المستخدم</label><select id="fUser"><option value="">الكل</option></select></div>
+    <div><label for="fFrom">من</label><input type="date" id="fFrom"></div>
+    <div><label for="fTo">لحد</label><input type="date" id="fTo"></div>
+    <div><label for="fQ">بحث (رقم أمر العمل، اسم…)</label><input type="text" id="fQ"></div>
+    <button class="btn" id="go">عرض</button>
+    <span class="note" id="info"></span>
+  </div>
+  <div class="wrap"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>الصفحة</th><th>العملية</th><th>على شو</th><th>التغيير</th></tr></thead><tbody id="body"></tbody></table></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AREA = { daily: 'التقرير اليومي', day: 'التقرير اليومي (اليوم)', hours: 'ساعات العمل', notes: 'ساعات العمل (ملاحظات)', ops: 'العمليات', prod: 'الإنتاج', users: 'المستخدمين' };
+const ACT = { add: 'إضافة', edit: 'تعديل', delete: 'حذف', submit: 'إرسال للاعتماد', approve: 'اعتماد', return: 'إرجاع للتعديل', move: 'نقل لقسم تاني' };
+const F = { work_date: 'التاريخ', date: 'التاريخ', op_date: 'التاريخ', section: 'القسم', shift: 'الشفت', line: 'اسم الخط', product: 'المنتج', job_no: 'رقم أمر العمل',
+  work_order: 'رقم أمر العمل', operation: 'العملية / الماكينة', quantity: 'الكمية', qty: 'الكمية', start_time: 'البدء', end_time: 'الانتهاء', start: 'من', end: 'لحد',
+  downtime_min: 'التوقف (دقيقة)', waste_operational: 'تالف تشغيلي', waste_external: 'تالف خارجي', workers: 'عدد العمال', line_lead: 'مسؤول الخط',
+  item_status: 'الحالة', note: 'ملاحظة', notes: 'ملاحظات', name: 'الاسم', customer: 'الزبون', minutes: 'الدقايق', details: 'تفاصيل المنتج', dept: 'القسم',
+  unit: 'التصنيف', size: 'المقاس', mode: 'يدوي/ماكينة', team_output: 'كلهم بالساعة', rate: 'الفرد بالساعة', prod_qty: 'الكمية الكلية', prod_hours: 'ساعات الإنتاج',
+  hours: 'الساعات', full_name: 'الاسم', role: 'النوع', active: 'فعّال', perms: 'الصلاحيات', sections: 'الأقسام', password: 'كلمة السر', present: 'الحضور', absent: 'الغياب',
+  username: 'اسم المستخدم', by: 'سجّلها', by_name: 'سجّلها' };
+const SKIP = new Set(['id', 'user_id', 'op_id', 'section_id', 'imported', 'created_by_name', 'updated_by_name', 'ppu', 'section_name']);
+for (const [k, v] of Object.entries(AREA)) $('fArea').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
+for (const [k, v] of Object.entries(ACT)) $('fAct').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
+const val = v => (v === null || v === undefined || v === '' ? '—' : v === true ? 'نعم' : v === false ? 'لا' : String(v));
+const fmtTime = ts => new Date(ts * 1000).toLocaleString('en-GB', { timeZone: 'Asia/Amman', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function changes(r) {
+  const b = r.before || {}, a = r.after || {};
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(k => !SKIP.has(k));
+  const lab = k => esc(F[k] || k);
+  if (r.before && r.after) {
+    const diff = keys.filter(k => val(b[k]) !== val(a[k]));
+    return diff.map(k => `<span class="ch"><b>${lab(k)}:</b> <s>${esc(val(b[k]))}</s> ← <ins>${esc(val(a[k]))}</ins></span>`).join('') || '<span class="note">ما تغيّر اشي</span>';
+  }
+  const o = r.after || r.before || {};
+  return keys.filter(k => val(o[k]) !== '—').map(k => `<span class="ch"><b>${lab(k)}:</b> ${esc(val(o[k]))}</span>`).join('');
+}
+async function load() {
+  const q = new URLSearchParams({ area: $('fArea').value, action: $('fAct').value, user: $('fUser').value, from: $('fFrom').value, to: $('fTo').value, q: $('fQ').value.trim() });
+  $('body').innerHTML = '<tr><td colspan="6" class="empty">جاري التحميل…</td></tr>';
+  const r = await fetch('api/audit?' + q, { credentials: 'same-origin' });
+  if (r.status === 401) { location.href = './'; return; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('body').innerHTML = `<tr><td colspan="6" class="empty">${esc(j.error || 'صار خطأ')}</td></tr>`; return; }
+  const cur = $('fUser').value;
+  $('fUser').innerHTML = '<option value="">الكل</option>' + j.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  $('fUser').value = cur;
+  $('info').textContent = `${j.rows.length} تغيير` + (j.rows.length >= 300 ? ' (آخر 300، ضيّق البحث لتشوف أقدم)' : '');
+  $('body').innerHTML = j.rows.map(x => `<tr><td class="t" dir="ltr">${fmtTime(x.ts)}</td><td>${esc(x.user_name)}</td><td>${esc(AREA[x.area] || x.area)}</td>
+    <td><span class="act ${['add', 'edit', 'delete'].includes(x.action) ? x.action : 'other'}">${esc(ACT[x.action] || x.action)}</span></td>
+    <td>${esc(x.label)}</td><td>${changes(x)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">ما في تغييرات</td></tr>';
+}
+$('go').onclick = load;
+$('fQ').addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
+for (const id of ['fArea', 'fAct', 'fUser']) $(id).onchange = load;
+load();
+</script>
+</body>
+</html>

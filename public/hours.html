@@ -121,7 +121,7 @@ td small{display:block;color:var(--soft);font-size:13px}
       <div class="card">
         <div class="row f">
           <div><label class="l" for="date">التاريخ</label><input type="date" id="date" required></div>
-          <div><label class="l" for="wo">رقم امر العمل</label><input type="text" id="wo" list="wos" inputmode="numeric" required></div>
+          <div><label class="l" for="wo">رقم أمر العمل</label><input type="text" id="wo" list="wos" inputmode="numeric" required></div>
         </div>
         <div class="msg good" id="woHint" aria-live="polite" style="margin:-6px 0 8px;min-height:0;text-align:start;font-size:15px"></div>
         <div class="f"><label class="l" for="cust">اسم الزبون</label><input type="text" id="cust" list="custs"></div>
@@ -182,7 +182,7 @@ td small{display:block;color:var(--soft);font-size:13px}
         <label style="display:flex;gap:6px;align-items:center;font-size:15px"><input type="checkbox" id="rBad"> الفروقات بس</label>
         <span class="note" id="rInfo" style="margin:0"></span>
       </div>
-      <div class="sheetwrap"><table class="kpi rec"><thead><tr><th rowspan="2">أمر العمل</th><th rowspan="2">المنتج</th><th rowspan="2">الحالة</th>
+      <div class="sheetwrap"><table class="kpi rec"><thead><tr><th rowspan="2">رقم أمر العمل</th><th rowspan="2">المنتج</th><th rowspan="2">الحالة</th>
         <th colspan="3">الكمية</th><th colspan="3">معدل عدد العمال باليوم</th><th colspan="3">معدل الفرد بالساعة</th><th colspan="2">الأيام</th></tr>
         <tr><th>حمزة</th><th>أم محمد</th><th>الفرق</th><th>حمزة</th><th>أم محمد</th><th>الفرق</th><th>حمزة</th><th>أم محمد</th><th>الفرق</th><th>حمزة</th><th>أم محمد</th></tr></thead>
         <tbody id="recBody"></tbody></table></div>
@@ -324,7 +324,7 @@ async function load() {
     const last = g.rows[g.rows.length - 1];
     const qty = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
     return `<div class="grp">
-      <div class="gh"><b>امر عمل ${esc(g.wo)}</b>${last.customer ? ' · ' + esc(last.customer) : ''}${last.product ? '<br>' + esc(last.product) : ''}${last.details ? '<br><small>' + esc(last.details) + '</small>' : ''}</div>
+      <div class="gh"><b>رقم أمر العمل ${esc(g.wo)}</b>${last.customer ? ' · ' + esc(last.customer) : ''}${last.product ? '<br>' + esc(last.product) : ''}${last.details ? '<br><small>' + esc(last.details) + '</small>' : ''}</div>
       <table><thead><tr><th>الاسم</th><th class="num">ساعات</th><th class="num">الكمية</th><th></th></tr></thead><tbody>
       ${g.rows.map(r => {
         const br = [r.lunch && 'غدا', r.prayer && 'صلاة', r.evening && 'استراحة 6'].filter(Boolean).join('، ');
@@ -487,7 +487,7 @@ $('sheetHead').onclick = e => {
 function renderSheet() {
   const { rows, notes, an } = sheet;
   const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []),
-    'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
+    'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم أمر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
   $('sheetHead').innerHTML = '<tr>' + cols.map(c => `<th data-c="${c}" title="اضغطي للترتيب"${c === sortCol ? ' class="sorted"' : ''}>${c}${c === sortCol ? `<i>${sortDir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('') + '</tr>';
   // تجميع: يوم ← أمر عمل ← صفوف
   const days = [];
@@ -540,7 +540,7 @@ function renderSheet() {
       'اليوم': r => (new Date(r.date + 'T00:00:00Z').getUTCDay() + 1) % 7, 'الاسم': r => r.name, 'عدد ساعات العمل': r => r.minutes,
       'الكمية المنتجة': r => r.qty, 'معدل الانتاج / عامل': r => r._rate, 'معدل الفرد': r => r._k?.per_person, 'مقارنة بمعدل اليوم': r => r._k?.diff,
       'عدد العمال': r => r._g.rows.length, 'مجموع الانتاج': r => r._g.sum, 'معدل الفرد اليوم': r => r._g.gs?.day_avg,
-      'معدل المنتج بالمرات السابقة': r => r._g.gs?.change, 'رقم امر العمل': r => r.work_order, 'اسم الزبون': r => r._g.last.customer,
+      'معدل المنتج بالمرات السابقة': r => r._g.gs?.change, 'رقم أمر العمل': r => r.work_order, 'اسم الزبون': r => r._g.last.customer,
       'وصف المنتج': r => r._g.last.product, 'تفاصيل المنتج': r => r._g.last.details, 'الملاحظات': r => r._g.note,
     }[sortCol];
     const cmp = (a, b) => {

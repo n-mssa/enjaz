@@ -11,6 +11,7 @@ const ExcelJS = require('exceljs');
 const hoursPage = require('./hours'); // صفحة ساعات العمل
 const dailyPage = require('./daily'); // التقرير اليومي للعمليات
 const perms = require('./perms'); // صلاحيات الصفحات من صفحة المستخدمين
+const audit = require('./audit'); // سجل التغييرات (للمدير)
 
 const {
   PORT = 3000, DB_HOST = 'localhost', DB_PORT = 3306, DB_USER, DB_PASS, DB_NAME = 'binding_ops',
@@ -135,6 +136,7 @@ async function initDb() {
   await hoursPage.init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME });
   await perms.init(pool, { HOURS_VIEWERS });
   await dailyPage.init(pool);
+  await audit.init(pool);
 
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users WHERE role='admin'");
   if (n === 0) {
@@ -293,6 +295,7 @@ app.post('/api/operations', auth, wrap(async (req, res) => {
   const [r] = await pool.query('INSERT INTO operations SET ?', { ...op, user_id: req.user.id });
   await syncProd(r.insertId, prod, req.user.id);
   const [[row]] = await pool.query(OPS_SQL + ' WHERE o.id=?', [r.insertId]);
+  await audit.log(req, 'ops', 'add', r.insertId, null, opSnap(row), opLabel(row));
   res.status(201).json({ operation: row });
 }));
 
@@ -303,8 +306,15 @@ async function ownedOp(req, res) {
   return row;
 }
 
+// نسخة العملية للسجل
+const opSnap = o => o && ({ op_date: o.op_date, work_order: o.work_order, dept: o.dept, name: o.name, product: o.product, unit: o.unit, pieces: o.pieces,
+  reinf: o.reinf, handle: o.handle, bottom: o.bottom, size: o.size, mode: o.mode, workers: o.workers, team_output: o.team_output, rate: o.rate,
+  prod_qty: o.prod_qty, prod_hours: o.prod_hours, notes: o.notes, by: o.by_name });
+const opLabel = o => `رقم أمر العمل ${o.work_order || '—'} · ${o.dept} · ${o.name}`;
+
 app.put('/api/operations/:id', auth, wrap(async (req, res) => {
   if (!(await ownedOp(req, res))) return;
+  const [[old]] = await pool.query(OPS_SQL + ' WHERE o.id=?', [+req.params.id]);
   const op = cleanOp(req.body);
   if (typeof op === 'string') return fail(res, 400, op);
   const prod = cleanProd(req.body);
@@ -312,11 +322,14 @@ app.put('/api/operations/:id', auth, wrap(async (req, res) => {
   await pool.query('UPDATE operations SET ? WHERE id=?', [op, +req.params.id]);
   await syncProd(+req.params.id, prod, req.user.id);
   const [[row]] = await pool.query(OPS_SQL + ' WHERE o.id=?', [+req.params.id]);
+  await audit.log(req, 'ops', 'edit', row.id, opSnap(old), opSnap(row), opLabel(row));
   res.json({ operation: row });
 }));
 
 app.delete('/api/operations/:id', auth, wrap(async (req, res) => {
   if (!(await ownedOp(req, res))) return;
+  const [[old]] = await pool.query(OPS_SQL + ' WHERE o.id=?', [+req.params.id]);
+  await audit.log(req, 'ops', 'delete', old.id, opSnap(old), null, opLabel(old));
   await pool.query('DELETE FROM production_log WHERE op_id=?', [+req.params.id]);
   await pool.query('DELETE FROM operations WHERE id=?', [+req.params.id]);
   res.json({ ok: true });
@@ -404,6 +417,7 @@ app.post('/api/users', auth, adminOnly, wrap(async (req, res) => {
   try {
     const [r] = await pool.query('INSERT INTO users (username, full_name, password_hash, role, perms, sections) VALUES (?,?,?,?,?,?)',
       [username, full_name, await bcrypt.hash(password, 10), role, p, sections]);
+    await audit.log(req, 'users', 'add', r.insertId, null, { username, full_name, role, perms: p, sections }, username);
     res.status(201).json({ id: r.insertId });
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') return fail(res, 400, 'اسم المستخدم مستخدم قبل');
@@ -433,6 +447,8 @@ app.put('/api/users/:id', auth, adminOnly, wrap(async (req, res) => {
     return fail(res, 400, 'ما بتقدر توقف حسابك أو تشيل صلاحية المدير عن حالك');
   if (!Object.keys(set).length) return res.json({ ok: true });
   await pool.query('UPDATE users SET ? WHERE id=?', [set, id]);
+  { const pick = o => ({ full_name: o.full_name, role: o.role, active: o.active, perms: o.perms, sections: o.sections, ...(set.password_hash ? { password: '' } : {}) });
+    await audit.log(req, 'users', 'edit', id, pick(u), { ...pick({ ...u, ...set }), ...(set.password_hash ? { password: 'تغيّرت' } : {}) }, u.username); }
   res.json({ ok: true });
 }));
 
@@ -475,6 +491,7 @@ app.post('/api/production', auth, wrap(async (req, res) => {
   if (typeof row === 'string') return fail(res, 400, row);
   const [r] = await pool.query('INSERT INTO production_log SET ?', { ...row, user_id: req.user.id });
   const [[out]] = await pool.query(LOG_SQL + ' WHERE p.id=?', [r.insertId]);
+  await audit.log(req, 'prod', 'add', r.insertId, null, out, `رقم أمر العمل ${out.work_order || '—'} · ${out.name}`);
   res.status(201).json({ row: forUser(req.user, out) });
 }));
 
@@ -489,13 +506,17 @@ app.put('/api/production/:id', auth, wrap(async (req, res) => {
   if (!(await ownedLog(req, res))) return;
   const row = await cleanLog(req.body);
   if (typeof row === 'string') return fail(res, 400, row);
+  const [[old]] = await pool.query(LOG_SQL + ' WHERE p.id=?', [+req.params.id]);
   await pool.query('UPDATE production_log SET ? WHERE id=?', [row, +req.params.id]);
   const [[out]] = await pool.query(LOG_SQL + ' WHERE p.id=?', [+req.params.id]);
+  await audit.log(req, 'prod', 'edit', out.id, old, out, `رقم أمر العمل ${out.work_order || '—'} · ${out.name}`);
   res.json({ row: forUser(req.user, out) });
 }));
 
 app.delete('/api/production/:id', auth, wrap(async (req, res) => {
   if (!(await ownedLog(req, res))) return;
+  const [[old]] = await pool.query(LOG_SQL + ' WHERE p.id=?', [+req.params.id]);
+  await audit.log(req, 'prod', 'delete', old.id, old, null, `رقم أمر العمل ${old.work_order || '—'} · ${old.name}`);
   await pool.query('DELETE FROM production_log WHERE id=?', [+req.params.id]);
   res.json({ ok: true });
 }));
@@ -532,6 +553,7 @@ app.get('/api/orders/:wo', auth, wrap(async (req, res) => {
 
 hoursPage.routes(app, { pool, auth, wrap, fail, LISTS });
 dailyPage.routes(app, { pool, auth, wrap, fail, adminOnly });
+audit.routes(app, { auth, adminOnly, wrap });
 
 app.use('/api', (req, res) => fail(res, 404, 'مش موجود'));
 app.use((err, req, res, next) => {
