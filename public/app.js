@@ -40,6 +40,7 @@ async function enterApp(user) {
   const can = k => (user.perms || []).some(p => p.startsWith(k));
   // حساب «صفحات محددة» بيروح لصفحته مباشرة
   if (user.role === 'hours') { location.href = can('hours_') ? 'hours.html' : 'daily.html'; return; }
+  if (user.role === 'machine') { location.href = 'machine.html'; return; }
   me = user;
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('who').textContent = me.full_name + ' · ' + (isAdmin() ? 'مدير النظام' : 'مشرف');
@@ -220,14 +221,16 @@ async function loadUsers() {
 }
 function renderUsers() {
   $('ulist').innerHTML = users.map((u, i) => `<div class="ucard" style="--i:${i}"><div>
-      <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${{ admin: 'مدير', hours: 'صفحات محددة' }[u.role] || 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
-      <div class="meta"><span dir="ltr">${esc(u.username)}</span>${u.role === 'hours' ? '' : `<span>${u.ops_count} عملية</span>`}</div>
-      ${u.role === 'admin' ? '' : `<div class="meta">${permList.filter(p => u.perms.includes(p.key)).map(p => `<span class="tag">${esc(p.label)}</span>`).join('') || '<span>بدون صفحات إضافية</span>'}</div>`}</div>
+      <h3>${esc(u.full_name)} <span class="badge ${u.role === 'admin' ? 'ad' : ''}">${{ admin: 'مدير', hours: 'صفحات محددة', machine: 'نموذج قسم بس' }[u.role] || 'مشرف'}</span>${u.active ? '' : ' <span class="badge off">موقوف</span>'}</h3>
+      <div class="meta"><span dir="ltr">${esc(u.username)}</span>${u.role === 'hours' || u.role === 'machine' ? '' : `<span>${u.ops_count} عملية</span>`}</div>
+      ${u.role === 'machine' ? `<div class="meta"><span class="tag">${esc(sectionList.find(x => u.sections.includes(x.id))?.name || '')}</span>${u.machine ? `<span class="tag">${esc(u.machine)}</span>` : ''}</div>` : u.role === 'admin' ? '' : `<div class="meta">${permList.filter(p => u.perms.includes(p.key)).map(p => `<span class="tag">${esc(p.label)}</span>`).join('') || '<span>بدون صفحات إضافية</span>'}</div>`}</div>
     <div class="ubtns"><button data-a="edit" data-id="${u.id}">تعديل</button>${u.id === me.id ? '' : `<button data-a="toggle" data-id="${u.id}">${u.active ? 'إيقاف' : 'تفعيل'}</button>`}</div></div>`).join('');
 }
 function setRole(r) {
   uRole = r; for (const b of $('uRole').children) b.setAttribute('aria-pressed', b.dataset.r === r);
-  $('uPermsF').classList.toggle('hidden', r === 'admin'); // المدير عنده كل الصفحات
+  $('uPermsF').classList.toggle('hidden', r === 'admin' || r === 'machine'); // المدير عنده كل الصفحات
+  $('uFormF').classList.toggle('hidden', r !== 'machine'); // حساب نموذج: قسم واحد (وبسراج ماكينة وحدة)
+  machVis();
 }
 // مربعات الصلاحيات والأقسام
 function renderPermBoxes(u) {
@@ -235,6 +238,8 @@ function renderPermBoxes(u) {
   $('uSecs').innerHTML = sectionList.filter(s => s.active).map(s => `<label class="tick"><input type="checkbox" value="${s.id}" ${u?.sections.includes(s.id) ? 'checked' : ''}><span>${esc(s.name)}</span></label>`).join('');
 }
 const ticked = box => [...$(box).querySelectorAll('input:checked')].map(i => i.value);
+const machVis = () => $('uMachF').classList.toggle('hidden', sectionList.find(s => s.id === +$('uSec1').value)?.name !== 'سراج');
+$('uSec1').onchange = machVis;
 $('uRole').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) setRole(b.dataset.r); });
 function openUser(u) {
   uEdit = u ? u.id : null;
@@ -244,6 +249,9 @@ function openUser(u) {
   $('uPassL').textContent = u ? 'كلمة سر جديدة (اتركها فاضية إذا ما بدك تغيّرها)' : 'كلمة السر';
   $('uRole').parentElement.classList.toggle('hidden', !!u && u.id === me.id);
   renderPermBoxes(u); setRole(u?.role || 'supervisor'); $('uMsg').textContent = '';
+  $('uSec1').innerHTML = '<option value="">اختار القسم…</option>' + sectionList.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('uSec1').value = u?.role === 'machine' ? String(u.sections[0] || '') : ''; machVis();
+  api('daily/machines').then(list => { $('uMach').innerHTML = '<option value="">اختار الماكينة…</option>' + list.map(m => `<option>${esc(m)}</option>`).join(''); $('uMach').value = u?.machine || ''; }).catch(() => {});
   $('uOver').classList.add('on');
 }
 $('addUser').onclick = () => openUser();
@@ -258,6 +266,7 @@ $('ulist').addEventListener('click', async e => {
 $('uForm').addEventListener('submit', async e => {
   e.preventDefault(); $('uMsg').textContent = '';
   const body = { full_name: $('uName').value, role: uRole, perms: ticked('uPerms'), sections: ticked('uSecs').map(Number) };
+  if (uRole === 'machine') { body.sections = $('uSec1').value ? [+$('uSec1').value] : []; body.machine = $('uMach').value; }
   if ($('uPass').value) body.password = $('uPass').value;
   if (!uEdit) { body.username = $('uUser').value; body.password = $('uPass').value; }
   if (uEdit === me.id) delete body.role;
