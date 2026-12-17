@@ -184,6 +184,14 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     const [x] = await pool.query('INSERT INTO work_hours SET ?', { ...r, user_id: req.user.id });
     const [[row]] = await pool.query(ROW_SQL + ' WHERE id=?', [x.insertId]);
     await audit.log(req, 'hours', 'add', x.insertId, null, row, `${row.date} · رقم أمر العمل ${row.work_order} · ${row.name}`);
+    // ملاحظة مع السطر: بتنضاف لملاحظات نفس أمر العمل بنفس اليوم، وقبلها اسم العاملة
+    const note = String(req.body.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+    if (note) {
+      const [[old]] = await pool.query('SELECT notes FROM work_hours_notes WHERE work_date=? AND work_order=?', [row.date, row.work_order]);
+      const t = ((old?.notes ? old.notes + '\n' : '') + `${row.name}: ${note}`).slice(0, 2000);
+      await pool.query('INSERT INTO work_hours_notes VALUES (?,?,?) ON DUPLICATE KEY UPDATE notes=VALUES(notes)', [row.date, row.work_order, t]);
+      await audit.log(req, 'notes', old ? 'edit' : 'add', row.date + '|' + row.work_order, old ? { notes: old.notes } : null, { notes: t }, `${row.date} · رقم أمر العمل ${row.work_order}`);
+    }
     res.status(201).json({ row: shape(row) });
   });
 
