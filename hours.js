@@ -240,7 +240,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     const widths = { A: 15.86, B: 9, C: 17.29, D: 14.86, E: 13.43, F: 13.29, G: 14.86, H: 8.43, I: 11.86, J: 13, K: 15.71, L: 44.43, M: 17.86, N: 40 };
     for (const [k, w] of Object.entries(widths)) ws.getColumn(k).width = w;
     const head = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', null, 'معدل الانتاج / عامل',
-      'عدد العمال', 'مجموع الانتاج ', 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'الملاحظات', 'تفاصيل المنتج'];
+      'عدد العمال', 'مجموع الانتاج ', 'رقم أمر العمل', 'اسم الزبون', 'وصف المنتج', 'الملاحظات', 'تفاصيل المنتج'];
     const thin = { style: 'thin' }, med = { style: 'medium' };
     const center = { horizontal: 'center', vertical: 'middle', wrapText: true };
     const h = ws.getRow(1);

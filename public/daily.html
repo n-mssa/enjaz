@@ -164,7 +164,7 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
   <div class="grid g3">
     <div><label class="fl" for="f_shift">الشفت</label><input type="text" id="f_shift" list="l_shift" dir="ltr" style="text-align:center"></div>
     <div><label class="fl" for="f_line" id="lineLabel">اسم الخط / الماكينة</label><input type="text" id="f_line" list="l_line"></div>
-    <div><label class="fl" for="f_job_no">رقم العمل</label><input type="text" id="f_job_no" dir="ltr"></div>
+    <div><label class="fl" for="f_job_no">رقم أمر العمل</label><input type="text" id="f_job_no" dir="ltr"></div>
   </div>
   <div class="grid g2">
     <div><label class="fl" for="f_product">اسم المنتج</label><input type="text" id="f_product" list="l_product"></div>
@@ -330,14 +330,14 @@ function renderDay() {
   const btns = r => (c.edit ? `<button type="button" class="btn ghost sm" data-edit="${r.id}">تعديل</button> <button type="button" class="btn del sm" data-delop="${r.id}">حذف</button>` : '');
   $('ops').innerHTML = `<div class="tw wide-only"><table><thead><tr><th>المنتج / العملية</th><th>الخط</th><th>الكمية</th><th>من – لحد</th><th>التشغيل</th><th>التوقف</th>
       <th>الإنتاج/ساعة</th><th>تالف تشغيلي</th><th>تالف خارجي</th><th>نسبة التالف</th><th>العمال</th>${c.edit ? '<th></th>' : ''}</tr></thead><tbody>
-    ${rows.map(r => `<tr><th style="font-weight:300"><b>${esc(r.operation)}</b><small>${esc(r.product)}${r.job_no ? ' · #' + esc(r.job_no) : ''}</small>${r.note ? `<small>📝 ${esc(r.note)}</small>` : ''}</th>
+    ${rows.map(r => `<tr><th style="font-weight:300"><b>${esc(r.operation)}</b><small>${esc(r.product)}${r.job_no ? ' · رقم أمر العمل ' + esc(r.job_no) : ''}</small>${r.note ? `<small>📝 ${esc(r.note)}</small>` : ''}</th>
       <td>${esc(r.line ?? '—')}${r.shift ? `<small>شفت ${esc(r.shift)}</small>` : ''}${r.line_lead ? `<small>${esc(r.line_lead)}</small>` : ''}${st(r)}</td>
       <td><b>${fmt(r.quantity)}</b></td><td class="n">${r.start_time ? r.start_time + '–' + r.end_time : '—'}</td><td class="n">${hm(r.run_min)}</td>
       <td>${r.downtime_min ? r.downtime_min + ' د' : '—'}</td><td>${fmt(r.rate_per_hour)}</td><td>${fmt(r.waste_operational)}</td><td>${fmt(r.waste_external)}</td>
       <td>${r.waste_total ? `<span class="badge ${r.waste_pct >= 3 ? 'hi' : ''}">${fmt(r.waste_pct)}%</span>` : '—'}</td><td class="n">${esc(r.workers ?? '—')}</td>
       ${c.edit ? `<td style="white-space:nowrap">${btns(r)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
     <div class="cards" style="padding:0 12px">${rows.map(r => `<div class="oc"><div class="h"><div><b>${esc(r.operation)}</b>
-      <small style="display:block;color:var(--soft)">${[r.product, r.job_no && '#' + r.job_no, r.line, r.shift && 'شفت ' + r.shift, r.line_lead].filter(Boolean).map(esc).join(' · ')}</small>${st(r)}</div>
+      <small style="display:block;color:var(--soft)">${[r.product, r.job_no && 'رقم أمر العمل ' + r.job_no, r.line, r.shift && 'شفت ' + r.shift, r.line_lead].filter(Boolean).map(esc).join(' · ')}</small>${st(r)}</div>
       <div class="q">${fmt(r.quantity)}</div></div>
       <div class="mini"><div><span>الوقت</span><bdi>${r.start_time ? r.start_time + '–' + r.end_time : '—'}</bdi></div><div><span>التشغيل</span><bdi>${hm(r.run_min)}</bdi></div>
       <div><span>/ساعة</span>${fmt(r.rate_per_hour)}</div><div><span>تالف تشغيلي</span>${fmt(r.waste_operational)}</div><div><span>تالف خارجي</span>${fmt(r.waste_external)}</div>
@@ -422,7 +422,7 @@ $('ops').addEventListener('click', async e => {
   if (!confirm(`تحذف «${r.operation}» (${r.product})؟`)) return;
   try { await api('daily/entries/' + r.id, { method: 'DELETE' }); toast('انحذفت'); loadDay(); } catch (err) { toast(err.message); }
 });
-// منتج معروف: رقم العمل والخط بيتعبّوا لحالهم
+// منتج معروف: رقم أمر العمل والخط بيتعبّوا لحالهم
 $('f_product').addEventListener('change', () => {
   const p = sug?.products.find(x => x.product === $('f_product').value);
   if (p) { if (p.job_no) $('f_job_no').value = p.job_no; if (p.line) $('f_line').value = p.line; }

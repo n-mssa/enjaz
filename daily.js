@@ -66,7 +66,7 @@ async function init(pool) {
     shift VARCHAR(10) NULL,
     line VARCHAR(60) NULL,                      -- اسم الخط / الماكينة
     product VARCHAR(150) NOT NULL,              -- اسم المنتج
-    job_no VARCHAR(30) NULL,                    -- رقم العمل
+    job_no VARCHAR(30) NULL,                    -- رقم أمر العمل
     operation VARCHAR(150) NOT NULL,            -- العملية
     quantity INT NOT NULL,
     start_time CHAR(5) NULL,                    -- HH:MM، فاضي إذا الشيت ما فيه وقت
@@ -221,7 +221,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   const parseEntry = b => {
     const e = {
       shift: text(b.shift, 10, 'الشفت'), line: text(b.line, 60, 'اسم الخط / الماكينة'), product: text(b.product, 150, 'اسم المنتج', true),
-      job_no: text(b.job_no, 30, 'رقم العمل'), operation: text(b.operation, 150, 'العملية', true), workers: text(b.workers, 100, 'عدد العمال'),
+      job_no: text(b.job_no, 30, 'رقم أمر العمل'), operation: text(b.operation, 150, 'العملية', true), workers: text(b.workers, 100, 'عدد العمال'),
       line_lead: text(b.line_lead, 60, 'مسؤول الخط'), note: text(b.note, 300, 'الملاحظة'),
     };
     if (b.quantity === '' || b.quantity == null) bad(400, 'اكتب الكمية المنتجة');
@@ -439,7 +439,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('التقرير اليومي', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
     const cols = [
-      ['التاريخ', 12], ['القسم', 12], ['الشفت', 7], ['اسم الخط / الماكينة', 16], ['اسم المنتج', 26], ['رقم العمل', 10], ['العملية', 28],
+      ['التاريخ', 12], ['القسم', 12], ['الشفت', 7], ['اسم الخط / الماكينة', 16], ['اسم المنتج', 26], ['رقم أمر العمل', 10], ['العملية', 28],
       ['الكمية المنتجة', 11], ['بدء العمل', 9], ['انهاء العمل', 9], ['ساعات التشغيل', 10], ['مدة التوقف (دقيقة)', 10], ['ساعات العمل الفعلية', 10],
       ['معدل الانتاج الفعلي/ساعة', 12], ['تالف تشغيلي', 9], ['تالف خارجي (مراحل سابقة)', 11], ['مجموع التالف', 9], ['نسبة التالف %', 9],
       ['عدد العمال', 9], ['مسؤول الخط', 14], ['الحالة', 7], ['ملاحظات', 30], ['حالة اليوم', 13],

@@ -172,7 +172,7 @@ function draw() {
 function detail(g) {
   const items = [...g.items].sort((a, b) => a.ppu - b.ppu);
   // الترتيب: الأهم أول (من اليمين) — النقاط والملاحظات جنب أمر العمل
-  return `<div class="dw"><table class="st inner"><thead><tr><th>التاريخ</th><th>أمر العمل</th><th>نقاط للوحدة</th><th>عن المتوسط</th><th>ملاحظات</th><th>المنتج</th><th>المقاس</th><th>يدوي/ماكينة</th><th>العمال</th><th>الكل بالساعة</th><th>العامل بالساعة</th><th>أضافها</th></tr></thead><tbody>
+  return `<div class="dw"><table class="st inner"><thead><tr><th>التاريخ</th><th>رقم أمر العمل</th><th>نقاط للوحدة</th><th>عن المتوسط</th><th>ملاحظات</th><th>المنتج</th><th>المقاس</th><th>يدوي/ماكينة</th><th>العمال</th><th>الكل بالساعة</th><th>العامل بالساعة</th><th>أضافها</th></tr></thead><tbody>
     ${items.map((o, i) => { const d = (o.ppu - g.avg) / g.avg; return `<tr class="orow" data-id="${o.id}" tabindex="0" title="اضغط لفتح النموذج كامل"><td dir="ltr">${esc(o.op_date)}</td><td dir="ltr">${esc(o.work_order)}</td>
       <td><b>${r2(o.ppu)}</b>${g.n > 1 && i === 0 ? ' <small class="tagg">الأسرع</small>' : ''}${g.n > 1 && i === items.length - 1 ? ' <small class="tagw">الأبطأ</small>' : ''}</td>
       <td dir="ltr">${g.n > 1 ? (d > 0 ? '+' : '') + Math.round(d * 100) + '%' : '—'}</td>
