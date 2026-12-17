@@ -219,7 +219,8 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   app.get('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
     const date = ammanDate(), sec = await formSection(req.user);
     const [[d]] = await pool.query('SELECT status FROM daily_days WHERE work_date=? AND section_id=?', [date, sec.id]);
-    res.json({ name: req.user.full_name, section: sec.name, machine: sec.machines ? req.user.machine : '', needs_machine: sec.machines, date, status: d?.status || 'open' });
+    res.json({ name: req.user.full_name, section: sec.name, machine: sec.machines ? req.user.machine : '', needs_machine: sec.machines, date, status: d?.status || 'open',
+      hours: perms.has(req.user, 'hours_edit') });
   }));
   app.post('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
     const date = ammanDate(), sec = await formSection(req.user);

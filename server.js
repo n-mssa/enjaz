@@ -204,7 +204,10 @@ const auth = wrap(async (req, res, next) => {
   if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|daily(\/|$)|orders\/[^/]+$|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
     return fail(res, 403, 'هاد الحساب لصفحات محددة بس');
   // حساب «ماكينة» (مشغّل بسراج): بس نموذج ماكينته
-  if (u.role === 'machine' && !/^\/api\/(daily\/machines?|orders\/[^/]+|me|me\/password)$/.test(req.originalUrl.split('?')[0]))
+  // (ولو المدير علّم «ساعات العمل»، كمان صفحة ساعات العمل — الطريقة الصينية)
+  const path = req.originalUrl.split('?')[0];
+  if (u.role === 'machine' && !/^\/api\/(daily\/machines?|orders\/[^/]+|me|me\/password)$/.test(path)
+    && !(perms.has(u, 'hours_edit') && /^\/api\/hours(\/|$)/.test(path)))
     return fail(res, 403, 'هاد الحساب لتسجيل الماكينة بس');
   req.user = u;
   next();
@@ -409,6 +412,8 @@ app.get('/api/users', auth, adminOnly, wrap(async (req, res) => {
 }));
 
 // حساب «نموذج قسم بس»: قسم واحد، وإذا القسم إله ماكينات (سراج، فلكسو) لازم ماكينة منه
+// حساب النموذج: الصلاحية الإضافية الوحيدة المسموحة هي تسجيل ساعات العمل
+const formPerms = list => perms.cleanPerms((Array.isArray(list) ? list : []).filter(k => k === 'hours_edit'));
 async function formAccount(sectionsIn, machineIn) {
   const ids = (Array.isArray(sectionsIn) ? sectionsIn : []).map(Number).filter(Boolean);
   if (ids.length !== 1) return 'اختار قسم واحد بس لحساب النموذج';
@@ -429,7 +434,7 @@ app.post('/api/users', auth, adminOnly, wrap(async (req, res) => {
   const form = role === 'machine' ? await formAccount(req.body.sections, req.body.machine) : null;
   if (typeof form === 'string') return fail(res, 400, form);
   const machine = form ? form.machine : '';
-  const p = form ? '' : perms.cleanPerms(req.body.perms), sections = form ? form.sections : cleanSections(req.body.sections);
+  const p = form ? formPerms(req.body.perms) : perms.cleanPerms(req.body.perms), sections = form ? form.sections : cleanSections(req.body.sections);
   if (!/^[A-Za-z0-9_.\-]{3,50}$/.test(username)) return fail(res, 400, 'اسم المستخدم: 3 أحرف أو أكثر، إنجليزي وأرقام بس');
   if (!full_name) return fail(res, 400, 'اكتب الاسم الكامل');
   if (password.length < 6) return fail(res, 400, 'كلمة السر لازم 6 أحرف أو أكثر');
@@ -460,7 +465,8 @@ app.put('/api/users/:id', auth, adminOnly, wrap(async (req, res) => {
     const form = await formAccount(req.body.sections !== undefined ? req.body.sections : String(u.sections || '').split(',').filter(Boolean),
       req.body.machine !== undefined ? req.body.machine : u.machine);
     if (typeof form === 'string') return fail(res, 400, form);
-    set.machine = form.machine; set.perms = ''; set.sections = form.sections;
+    set.machine = form.machine; set.sections = form.sections;
+    set.perms = req.body.perms !== undefined ? formPerms(req.body.perms) : formPerms(String(u.perms || '').split(','));
   } else if (set.role) set.machine = '';
   if (req.body.active !== undefined) set.active = req.body.active ? 1 : 0;
   if (req.body.perms !== undefined && role !== 'machine') set.perms = perms.cleanPerms(req.body.perms);
