@@ -7,13 +7,17 @@ const path = require('path');
 const ExcelJS = require('exceljs');
 const perms = require('./perms');
 
-const DEFAULT_SECTIONS = ['سراج', 'تجليد ذكور', 'تجليد إناث'];
+const DEFAULT_SECTIONS = ['سراج', 'تجليد ذكور', 'تجليد إناث', 'فلكسو'];
 // ماكينات قسم سراج (الطباعة). العملية بهاد القسم = الماكينة. وحسابات «ماكينة» كل واحد مربوط بوحدة منها.
 const MACHINE_SECTION = 'سراج';
 const MACHINES = ['ماكينة سولفان 8000 فيدر A - JNB', 'ماكينة سولفان 8000 فيدر B - JNB', 'سولفان 102*90', 'ماكينة سبوت فيدر 52*72',
   'سبوت 102*75 UV + حراري بارد', 'سبوت يدوي', 'تيبو 30*43', 'ماكينة قص دبابة 78*108 - هاند بلاند', 'سلندر حراري 55*77 - Heidelberg',
   'سلندر حراري 64*90 - Heidelberg', 'ماكينة قص 105*75 BRAUSSE', 'Automatic Die Cutting Machine BHT-1060', 'سلندر قص 56*77 - Heidelberg',
   'سلندر قص 54*72 - Heidelberg', 'ماكينة طباعة وقص الشبر', 'ماكينة تغرية', 'ماكينة تشكيل قوالب الشوكولاته و الحلويات', 'مقطع قص كرتون WOHLENBERG'];
+// الأقسام اللي العملية فيها = ماكينة من قائمة
+const FLEXO_MACHINES = ['ماكينة طباعة فلكسو', 'ماكينة صناعة الاكياس الورقية وسط', 'ماكينة تصنيع اكياس ورقية صغير مع كعب', 'مقص لرولات الورق',
+  'خط انتاج اكياس ورقية جامبو', 'ماكينة اكياس فلات'];
+const SECTION_MACHINES = { [MACHINE_SECTION]: MACHINES, 'فلكسو': FLEXO_MACHINES };
 const ammanDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Amman' });
 const COLS = ['shift', 'line', 'product', 'job_no', 'operation', 'quantity', 'start_time', 'end_time', 'downtime_min',
   'waste_operational', 'waste_external', 'workers', 'line_lead', 'item_status', 'note'];
@@ -200,17 +204,17 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   const inList = ids => (ids.length ? ids : [0]);
 
   // قائمة ماكينات سراج (لنموذج التقرير ولصفحة المستخدمين)
-  app.get('/api/daily/machines', auth, (req, res) => res.json(MACHINES));
+  app.get('/api/daily/machines', auth, (req, res) => res.json(SECTION_MACHINES)); // { القسم: [الماكينات] }
 
   // ── حساب «نموذج قسم بس» (role = machine): بيعبّي نموذج التقرير لقسمه بس، بتاريخ اليوم، وما بيشوف أي سجل.
-  // بقسم سراج مربوط بماكينة وحدة (العملية = الماكينة). بباقي الأقسام بيكتب العملية.
+  // بأقسام الماكينات (سراج، فلكسو) مربوط بماكينة وحدة (العملية = الماكينة). بباقي الأقسام بيكتب العملية.
   const onlyForm = (req, res, next) => (req.user.role === 'machine' ? next() : fail(res, 403, 'هاي لحسابات النموذج بس'));
   const formSection = async u => {
     const id = Number(String(u.sections || '').split(',').filter(Boolean)[0]);
     const [[sec]] = id ? await pool.query('SELECT id, name FROM daily_sections WHERE id=?', [id])
       : await pool.query('SELECT id, name FROM daily_sections WHERE name=?', [MACHINE_SECTION]); // حسابات الماكينات القديمة بدون قسم
     if (!sec) bad(400, 'حسابك مش مربوط بقسم. احكي مع المدير');
-    return { ...sec, machines: sec.name === MACHINE_SECTION };
+    return { ...sec, machines: !!SECTION_MACHINES[sec.name] };
   };
   app.get('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
     const date = ammanDate(), sec = await formSection(req.user);
@@ -537,4 +541,4 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   });
 }
 
-module.exports = { init, routes, computeRow, totalsOf, spanMinutes, MACHINES, MACHINE_SECTION };
+module.exports = { init, routes, computeRow, totalsOf, spanMinutes, MACHINES, MACHINE_SECTION, SECTION_MACHINES };

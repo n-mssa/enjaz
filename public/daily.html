@@ -397,8 +397,8 @@ function openOp(row) {
   $('opOver').classList.add('on'); $('opOver').scrollTop = 0; (isMachines() ? $('f_machine') : $('f_operation')).focus();
 }
 // قسم سراج (الطباعة): العملية = الماكينة، بتنختار من قائمة بدل ما تنكتب
-let MACHINES = []; // من السيرفر (نفس قائمة حسابات الماكينات)
-const isMachines = () => secName() === 'سراج';
+let MACHINES = {}; // من السيرفر: { القسم: [الماكينات] } (نفس قائمة حسابات الماكينات)
+const isMachines = () => !!MACHINES[secName()];
 function setMachine() {
   const on = isMachines(), cur = $('f_operation').value.trim();
   $('f_operation').hidden = on; $('f_machine').hidden = !on;
@@ -407,7 +407,7 @@ function setMachine() {
   $('lineLabel').textContent = on ? 'اسم الخط' : 'اسم الخط / الماكينة';
   if (!on) return;
   // سطر قديم مكتوب باليد بيضل ظاهر كخيار عشان ما يضيع
-  const list = cur && !MACHINES.includes(cur) ? [cur, ...MACHINES] : MACHINES;
+  const ms = MACHINES[secName()], list = cur && !ms.includes(cur) ? [cur, ...ms] : ms;
   $('f_machine').innerHTML = '<option value="">اختار الماكينة…</option>' + list.map(m => `<option>${esc(m)}</option>`).join('');
   $('f_machine').value = cur;
 }
