@@ -213,6 +213,21 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     res.json(a);
   }));
 
+  // مطابقة: عمليات حمزة (صفحة العمليات) مقابل إنتاجية أم محمد (ساعات العمل)، لكل يوم + أمر عمل. للمدير بس.
+  app.get('/api/hours/reconcile', auth, (req, res, next) => (req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس')), wrap(async (req, res) => {
+    // الافتراضي: من أول يوم سجّل فيه حمزة عمليات (قبلها كل الأيام رح تطلع «ناقص عند حمزة»)
+    const [[first]] = await pool.query("SELECT DATE_FORMAT(MIN(COALESCE(op_date, created_at)),'%Y-%m-%d') d FROM operations");
+    const from = isDate(String(req.query.from || '')) ? req.query.from : first.d || '0000-01-01', to = isDate(String(req.query.to || '')) ? req.query.to : '9999-12-31';
+    const [hrs] = await pool.query(ROW_SQL + ' WHERE work_date BETWEEN ? AND ? ORDER BY work_date, id', [from, to]);
+    const [ops] = await pool.query(`SELECT o.id, DATE_FORMAT(COALESCE(o.op_date, o.created_at),'%Y-%m-%d') date, o.work_order, o.dept, o.name, o.product,
+        o.workers, o.team_output, o.rate, u.full_name by_name,
+        (SELECT p.qty FROM production_log p WHERE p.op_id=o.id ORDER BY p.id DESC LIMIT 1) qty,
+        (SELECT p.hours FROM production_log p WHERE p.op_id=o.id ORDER BY p.id DESC LIMIT 1) hours
+      FROM operations o JOIN users u ON u.id=o.user_id
+      WHERE DATE(COALESCE(o.op_date, o.created_at)) BETWEEN ? AND ? ORDER BY o.id`, [from, to]);
+    res.json({ tol: TOL, from, rows: reconcile(hrs.map(shape), ops) });
+  }));
+
   // تنزيل الشيت بنفس شكل ملف Excel الأصلي بالضبط
   g('get', '/export.xlsx', async (req, res) => {
     const [all] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
@@ -397,4 +412,45 @@ function analyze(rows, { from = null, to = null } = {}) {
   };
 }
 
-module.exports = { init, routes, analyze, splitNames, personKey };
+// ── المطابقة ──
+// لكل يوم + أمر عمل: حمزة (العمليات) مقابل أم محمد (ساعات العمل).
+// الكمية: مجموع الكمية الكلية بعمليات حمزة مقابل مجموع الكميات بالشيت.
+// العمال: مجموع عدد العمال بعمليات حمزة مقابل عدد الأسماء بالشيت («+» = أكثر من شخص).
+// بالساعة: إنتاج كل العمال بالساعة عند حمزة مقابل (الكمية ÷ معدل ساعات الشخص) بالشيت.
+const TOL = 0.05;
+const woKey = w => String(w || '').replace(/\s+/g, '').replace(/^0+/, '');
+function reconcile(hrs, ops) {
+  const m = new Map();
+  const at = (date, wo) => { const k = date + '|' + woKey(wo); if (!m.has(k)) m.set(k, { date, work_order: String(wo || '').trim(), h: [], o: [] }); return m.get(k); };
+  for (const r of hrs) at(r.date, r.work_order).h.push(r);
+  for (const o of ops) at(o.date, o.work_order).o.push({ ...o, workers: +o.workers, team_output: +o.team_output || +o.rate * +o.workers,
+    qty: o.qty == null ? null : +o.qty, hours: o.hours == null ? null : +o.hours });
+  const pctDiff = (a, b) => (a == null || b == null || !b ? null : r4(a / b - 1));
+  const out = [];
+  for (const g of m.values()) {
+    let H = null, O = null;
+    if (g.h.length) {
+      const people = new Set(), withQty = g.h.filter(r => r.qty != null);
+      let ph = 0;
+      for (const r of g.h) { const n = splitNames(r.name); n.forEach(x => people.add(personKey(x))); ph += (r.minutes / 60) * (n.length || 1); }
+      const qty = withQty.length ? withQty.reduce((s, r) => s + r.qty, 0) : null, workers = people.size, avgH = workers ? ph / workers : 0;
+      H = { qty, workers, hours: r2(avgH), per_hour: qty != null && avgH ? r2(qty / avgH) : null, rows: g.h.map(r => ({ name: r.name, minutes: r.minutes, qty: r.qty })),
+        product: g.h[g.h.length - 1].product, customer: g.h[g.h.length - 1].customer };
+    }
+    if (g.o.length) {
+      const withQty = g.o.filter(o => o.qty != null), withH = g.o.filter(o => o.hours != null);
+      O = { qty: withQty.length ? r2(withQty.reduce((s, o) => s + o.qty, 0)) : null, workers: g.o.reduce((s, o) => s + o.workers, 0),
+        hours: withH.length ? Math.max(...withH.map(o => o.hours)) : null, per_hour: r2(g.o.reduce((s, o) => s + o.team_output, 0)),
+        rows: g.o.map(o => ({ id: o.id, dept: o.dept, name: o.name, product: o.product, workers: o.workers, per_hour: o.team_output, qty: o.qty, hours: o.hours, by: o.by_name })) };
+    }
+    const d = H && O ? { qty: pctDiff(O.qty, H.qty), workers: H.workers && O.workers ? O.workers - H.workers : null,
+      hours: pctDiff(O.hours, H.hours), per_hour: pctDiff(O.per_hour, H.per_hour) } : null;
+    const bad = d && ((d.qty != null && Math.abs(d.qty) > TOL) || (d.workers != null && d.workers !== 0) || (d.per_hour != null && Math.abs(d.per_hour) > TOL)
+      || (d.hours != null && Math.abs(d.hours) > TOL));
+    const status = !H ? 'no_hours' : !O ? 'no_ops' : bad ? 'mismatch' : 'ok';
+    out.push({ date: g.date, work_order: g.work_order, status, hours: H, ops: O, diff: d });
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.work_order.localeCompare(b.work_order)));
+}
+
+module.exports = { init, routes, analyze, reconcile, splitNames, personKey };
