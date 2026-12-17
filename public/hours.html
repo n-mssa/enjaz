@@ -87,6 +87,10 @@ td small{display:block;color:var(--soft);font-size:13px}
 .sheet th{background:var(--green);color:var(--ink);font-weight:500;font-size:13px;position:sticky;top:0;z-index:2;box-shadow:0 -12px 0 var(--green)}
 .sheet th,.sheet td{border:0;border-bottom:1px solid #b9c4c8;border-inline-start:1px solid #b9c4c8;padding:6px 8px;text-align:center;vertical-align:middle}
 .sheet td.l{text-align:start}
+.sheet th[data-c]{cursor:pointer;user-select:none}
+.sheet th[data-c]:hover{background:#b5d9a8}
+.sheet th.sorted{background:#a9d39a}
+.sheet th i{font-style:normal;font-size:11px;margin-inline-start:4px}
 .sheet tr.day td{border-top:3px solid var(--ink)}
 #login{max-width:400px;margin:30px auto}
 [hidden]{display:none!important}
@@ -402,50 +406,90 @@ $('kGo').onclick = async () => {
   kpi = await api(`api/hours/kpi?from=${f}&to=${t}`); week = 'range'; renderKpi();
 };
 $('weeks').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { week = b.dataset.w; renderKpi(); } };
+// ترتيب الجدول بالضغط على عنوان العمود. الافتراضي: حسب التاريخ (مجمّع باليوم وأمر العمل).
+let sheet = null, sortCol = 'التاريخ', sortDir = -1;
 async function loadSheet() {
-  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(canColor ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []),
-    'عدد العمال', 'مجموع الانتاج', ...(canColor ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
-  $('sheetHead').innerHTML = '<tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>';
-  $('sheet').innerHTML = `<tr><td colspan="${cols.length}" class="empty">جاري التحميل…</td></tr>`;
+  $('sheet').innerHTML = `<tr><td class="empty">جاري التحميل…</td></tr>`;
   // المدير وأم محمد: كل اسم ملوّن حسب معدل الفرد مقارنة بمعدل نفس أمر العمل بنفس اليوم
   const [{ rows, notes }, an] = await Promise.all([api('api/hours/all'), canColor ? api('api/hours/kpi') : null]);
   $('legend').hidden = !an;
   if (an) $('legend').innerHTML = legendHtml();
+  sheet = { rows, notes, an };
+  renderSheet();
+}
+$('sheetHead').onclick = e => {
+  const th = e.target.closest('th[data-c]'); if (!th) return;
+  const c = th.dataset.c;
+  if (c === sortCol) sortDir = -sortDir; else { sortCol = c; sortDir = c === 'التاريخ' ? -1 : 1; }
+  renderSheet();
+};
+function renderSheet() {
+  const { rows, notes, an } = sheet;
+  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []),
+    'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم امر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
+  $('sheetHead').innerHTML = '<tr>' + cols.map(c => `<th data-c="${c}" title="اضغطي للترتيب"${c === sortCol ? ' class="sorted"' : ''}>${c}${c === sortCol ? `<i>${sortDir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('') + '</tr>';
+  // تجميع: يوم ← أمر عمل ← صفوف
   const days = [];
   for (const r of rows) {
-    let d = days[days.length - 1];
-    if (!d || d.date !== r.date) days.push(d = { date: r.date, groups: [] });
+    let d = days.find(x => x.date === r.date);
+    if (!d) days.push(d = { date: r.date, groups: [] });
     let g = d.groups.find(x => x.wo === r.work_order);
     if (!g) d.groups.push(g = { wo: r.work_order, rows: [] });
     g.rows.push(r);
   }
+  for (const d of days) for (const g of d.groups) {
+    g.last = g.rows[g.rows.length - 1]; g.sum = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
+    g.gs = an && an.groups[d.date + '|' + g.wo]; g.note = notes[d.date + '|' + g.wo] || '';
+    for (const r of g.rows) { r._g = g; r._k = an && an.rows[r.id]; r._rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : ''; }
+  }
+  const dateCells = (date, span) => { const [y, m, dd] = date.split('-'); const rs = span > 1 ? ` rowspan="${span}"` : '';
+    return `<td${rs}>${+dd}/${+m}/${y}</td><td${rs}>${DAYS[new Date(date + 'T00:00:00Z').getUTCDay()]}</td>`; };
+  const rowCells = r => {
+    const k = r._k;
+    const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
+      : `<td class="l">${esc(r.name)}</td>`;
+    const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
+    return nameCell + `<td>${hm(r.minutes)}</td><td>${r.qty ?? ''}</td><td>${r._rate}</td>` + extra;
+  };
+  const groupCells = (g, span) => {
+    const rs = span > 1 ? ` rowspan="${span}"` : '', gs = g.gs;
+    const avgs = !an ? '' : !gs ? `<td${rs}></td><td${rs}></td>`
+      : `<td${rs}><b>${gs.day_avg}</b><small>بالساعة للفرد</small></td>`
+      + (gs.prev_avg == null ? `<td${rs}><small>أول مرة</small></td>`
+        : `<td${rs} style="background:${shade(gs.change)}">${gs.prev_avg}<small>${gs.prev_days} ${gs.prev_days === 1 ? 'يوم' : 'أيام'} قبل</small><small>${BASIS[gs.basis] || ''}</small>
+          <b dir="ltr">${gs.change > 0.05 ? '▲' : gs.change < -0.05 ? '▼' : '●'} ${pct(gs.change)}</b><small>${gs.change > 0.05 ? 'تحسّن' : gs.change < -0.05 ? 'تراجع' : 'نفس المستوى'}</small></td>`);
+    return `<td${rs}>${g.rows.length}</td><td${rs}>${g.sum}</td>${avgs}<td${rs}>${esc(g.wo)}</td>
+      <td${rs} class="l">${esc(g.last.customer)}</td><td${rs} class="l">${esc(g.last.product)}</td>
+      <td${rs} class="l">${esc(g.last.details || '')}</td><td${rs} class="l">${esc(g.note)}</td>`;
+  };
   let html = '';
-  for (const d of days) {
-    const n = d.groups.reduce((s, g) => s + g.rows.length, 0);
-    const [y, m, dd] = d.date.split('-');
-    d.groups.forEach((g, gi) => {
-      const last = g.rows[g.rows.length - 1], sum = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
-      g.rows.forEach((r, i) => {
-        const rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : '';
-        const k = an && an.rows[r.id], gs = an && an.groups[d.date + '|' + g.wo];
-        const groupCells = !an ? '' : !gs ? `<td rowspan="${g.rows.length}"></td><td rowspan="${g.rows.length}"></td>`
-          : `<td rowspan="${g.rows.length}"><b>${gs.day_avg}</b><small>بالساعة للفرد</small></td>`
-          + (gs.prev_avg == null ? `<td rowspan="${g.rows.length}"><small>أول مرة</small></td>`
-            : `<td rowspan="${g.rows.length}" style="background:${shade(gs.change)}">${gs.prev_avg}<small>${gs.prev_days} ${gs.prev_days === 1 ? 'يوم' : 'أيام'} قبل</small><small>${BASIS[gs.basis] || ''}</small>
-              <b dir="ltr">${gs.change > 0.05 ? '▲' : gs.change < -0.05 ? '▼' : '●'} ${pct(gs.change)}</b><small>${gs.change > 0.05 ? 'تحسّن' : gs.change < -0.05 ? 'تراجع' : 'نفس المستوى'}</small></td>`);
-        const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
-          : `<td class="l">${esc(r.name)}</td>`;
-        const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
-        html += `<tr class="${gi === 0 && i === 0 ? 'day' : ''}">`
-          + (gi === 0 && i === 0 ? `<td rowspan="${n}">${+dd}/${+m}/${y}</td><td rowspan="${n}">${DAYS[new Date(d.date + 'T00:00:00Z').getUTCDay()]}</td>` : '')
-          + nameCell + `<td>${hm(r.minutes)}</td><td>${r.qty ?? ''}</td><td>${rate}</td>` + extra
-          + (i === 0 ? `<td rowspan="${g.rows.length}">${g.rows.length}</td><td rowspan="${g.rows.length}">${sum}</td>${groupCells}<td rowspan="${g.rows.length}">${esc(g.wo)}</td>
-            <td rowspan="${g.rows.length}" class="l">${esc(last.customer)}</td><td rowspan="${g.rows.length}" class="l">${esc(last.product)}</td>
-            <td rowspan="${g.rows.length}" class="l">${esc(last.details || '')}</td>
-            <td rowspan="${g.rows.length}" class="l">${esc(notes[d.date + '|' + g.wo] || '')}</td>` : '')
-          + '</tr>';
-      });
-    });
+  if (sortCol === 'التاريخ') {
+    days.sort((a, b) => (a.date < b.date ? -1 : 1) * sortDir);
+    for (const d of days) {
+      const n = d.groups.reduce((s, g) => s + g.rows.length, 0);
+      d.groups.forEach((g, gi) => g.rows.forEach((r, i) => {
+        const first = gi === 0 && i === 0;
+        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + '</tr>';
+      }));
+    }
+  } else {
+    // ترتيب حسب عمود ثاني: كل سطر لحاله بكل معلوماته
+    const num = x => (x === '' || x == null || Number.isNaN(+x) ? null : +x);
+    const get = {
+      'اليوم': r => (new Date(r.date + 'T00:00:00Z').getUTCDay() + 1) % 7, 'الاسم': r => r.name, 'عدد ساعات العمل': r => r.minutes,
+      'الكمية المنتجة': r => r.qty, 'معدل الانتاج / عامل': r => r._rate, 'معدل الفرد': r => r._k?.per_person, 'مقارنة بمعدل اليوم': r => r._k?.diff,
+      'عدد العمال': r => r._g.rows.length, 'مجموع الانتاج': r => r._g.sum, 'معدل الفرد اليوم': r => r._g.gs?.day_avg,
+      'معدل المنتج بالمرات السابقة': r => r._g.gs?.change, 'رقم امر العمل': r => r.work_order, 'اسم الزبون': r => r._g.last.customer,
+      'وصف المنتج': r => r._g.last.product, 'تفاصيل المنتج': r => r._g.last.details, 'الملاحظات': r => r._g.note,
+    }[sortCol];
+    const cmp = (a, b) => {
+      const x = get(a), y = get(b), nx = num(x), ny = num(y);
+      const ex = x == null || x === '', ey = y == null || y === '';
+      if (ex || ey) return ex && ey ? 0 : ex ? 1 : -1; // الفاضي دايماً آخر شي
+      return (nx != null && ny != null ? nx - ny : String(x).localeCompare(String(y), 'ar')) * sortDir;
+    };
+    const flat = days.flatMap(d => d.groups.flatMap(g => g.rows)).sort((a, b) => cmp(a, b) || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    for (const r of flat) html += '<tr>' + dateCells(r.date, 1) + rowCells(r) + groupCells(r._g, 1) + '</tr>';
   }
   $('sheet').innerHTML = html || `<tr><td colspan="${cols.length}" class="empty">لسا ما في سجلات</td></tr>`;
 }
