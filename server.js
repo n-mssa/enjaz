@@ -419,7 +419,7 @@ async function formAccount(sectionsIn, machineIn) {
   if (ids.length !== 1) return 'اختار قسم واحد بس لحساب النموذج';
   const [[sec]] = await pool.query('SELECT id, name FROM daily_sections WHERE id=?', [ids[0]]);
   if (!sec) return 'اختار القسم';
-  const list = dailyPage.SECTION_MACHINES[sec.name];
+  const list = await dailyPage.machinesOf(sec.name);
   if (!list) return { sections: String(sec.id), machine: '' };
   const m = String(machineIn || '');
   if (m === '*') return { sections: String(sec.id), machine: '*' }; // كل ماكينات القسم: بيختار بالنموذج
