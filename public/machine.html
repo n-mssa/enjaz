@@ -42,6 +42,7 @@ input,select{width:100%;border:2px solid var(--line);background:#fff;border-radi
 <header><div class="top">
   <img src="logo_white.svg" alt="المصنع الوطني">
   <h1>نموذج التقرير اليومي</h1>
+  <a class="dl" id="toReports" hidden href="daily.html">تقارير قسمي</a>
   <a class="dl" id="toHours" hidden href="hours.html">ساعات العمل</a>
   <button class="dl" id="out" hidden>خروج</button>
 </div></header>
@@ -115,7 +116,7 @@ async function start() {
   let j;
   try { j = await api('daily/machine'); }
   catch (err) { if (err.status === 403) location.href = './'; else if (err.status === 400) { $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; $('mach').textContent = err.message; $('f').hidden = true; } return; }
-  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; $('toHours').hidden = !j.hours;
+  $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; $('toHours').hidden = !j.hours; $('toReports').hidden = !j.reports;
   const noMach = j.needs_machine && !j.machine;
   $('mach').textContent = j.needs_machine ? (j.machine || 'حسابك مش مربوط بماكينة. احكي مع المدير') : 'قسم ' + j.section;
   $('sub').textContent = `${j.name} · ${j.needs_machine ? j.section + ' · ' : ''}${dname(j.date)}`;
