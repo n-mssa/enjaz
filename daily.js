@@ -16,7 +16,7 @@ const MACHINES = ['ماكينة سولفان 8000 فيدر A - JNB', 'ماكين
   'سلندر قص 54*72 - Heidelberg', 'ماكينة طباعة وقص الشبر', 'ماكينة تغرية', 'ماكينة تشكيل قوالب الشوكولاته و الحلويات', 'مقطع قص كرتون WOHLENBERG'];
 // الأقسام اللي العملية فيها = ماكينة من قائمة
 const FLEXO_MACHINES = ['ماكينة طباعة فلكسو', 'ماكينة صناعة الاكياس الورقية وسط', 'ماكينة تصنيع اكياس ورقية صغير مع كعب', 'مقص لرولات الورق',
-  'خط انتاج اكياس ورقية جامبو', 'ماكينة اكياس فلات'];
+  'خط انتاج اكياس ورقية جامبو', 'ماكينة اكياس فلات', 'ماكينة تصنيع ايادي'];
 const SECTION_MACHINES = { [MACHINE_SECTION]: MACHINES, 'فلكسو': FLEXO_MACHINES };
 const ammanDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Amman' });
 const COLS = ['shift', 'line', 'product', 'job_no', 'operation', 'quantity', 'start_time', 'end_time', 'downtime_min',
