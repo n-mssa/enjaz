@@ -29,6 +29,17 @@ async function init(pool, { HOURS_VIEWERS = '' }) {
   const [[{ s }]] = await pool.query(
     "SELECT COUNT(*) s FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='sections'");
   if (s === 0) await pool.query("ALTER TABLE users ADD COLUMN sections VARCHAR(255) NOT NULL DEFAULT '' AFTER perms");
+  // مرة وحدة بس: كل المشرفين بيشوفوا التقارير اليومية المعبّاة (عرض بس، بدون تعديل ولا اعتماد).
+  // بعدها المدير بيقدر يشيلها عن أي مشرف من صفحة المستخدمين، وما بترجع لحالها.
+  await pool.query(`CREATE TABLE IF NOT EXISTS app_migrations (
+    name VARCHAR(80) PRIMARY KEY, ran_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  const [m] = await pool.query("INSERT IGNORE INTO app_migrations (name) VALUES ('supervisors_daily_view')");
+  if (m.affectedRows) {
+    const [u] = await pool.query(`UPDATE users SET perms = IF(perms='', 'daily_view', CONCAT(perms, ',daily_view'))
+      WHERE role='supervisor' AND FIND_IN_SET('daily_view', perms)=0`);
+    console.log(`✓ ${u.affectedRows} مشرف صار يشوف التقرير اليومي (عرض بس)`);
+  }
 }
 
 module.exports = { PERMS, KEYS, permsOf, has, cleanPerms, init };

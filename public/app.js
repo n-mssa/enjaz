@@ -234,7 +234,7 @@ function setRole(r) {
 }
 // مربعات الصلاحيات والأقسام
 function renderPermBoxes(u) {
-  $('uPerms').innerHTML = permList.map(p => `<label class="tick"><input type="checkbox" value="${p.key}" ${u?.perms.includes(p.key) ? 'checked' : ''}><span>${esc(p.label)}</span></label>`).join('');
+  $('uPerms').innerHTML = permList.map(p => `<label class="tick"><input type="checkbox" value="${p.key}" ${(u ? u.perms.includes(p.key) : p.key === 'daily_view') ? 'checked' : ''}><span>${esc(p.label)}</span></label>`).join('');
   $('uSecs').innerHTML = sectionList.filter(s => s.active).map(s => `<label class="tick"><input type="checkbox" value="${s.id}" ${u?.sections.includes(s.id) ? 'checked' : ''}><span>${esc(s.name)}</span></label>`).join('');
 }
 const ticked = box => [...$(box).querySelectorAll('input:checked')].map(i => i.value);
