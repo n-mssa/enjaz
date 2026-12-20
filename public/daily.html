@@ -101,6 +101,8 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
 #login input{min-height:52px;font-size:18px}
 .secs .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .secs .r input{flex:1 1 160px}.secs .r .btn{flex:none;white-space:nowrap}
+.secs .r.off input{color:var(--soft);text-decoration:line-through}.secs .acc{font-size:12px;color:var(--soft);flex:none}
+.secs h3{margin:14px 0 8px;font-size:16px}
 @media(max-width:480px){.secs .r{padding-bottom:8px;border-bottom:1px solid var(--line)}.secs .r input{flex-basis:100%}}
 [hidden]{display:none!important}
 .req{color:#c0392b;font-weight:700}
@@ -113,6 +115,7 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
   <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
   <a class="dl" id="toHours" hidden href="hours.html">ساعات العمل</a>
   <button class="dl" id="secBtn" hidden>الأقسام</button>
+  <button class="dl" id="machBtn" hidden>الماكينات</button>
   <a class="dl" id="out" hidden href="#">خروج</a>
 </div></header>
 
@@ -217,6 +220,15 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
   <div class="err" id="secErr"></div>
   <div class="row"><button type="button" class="btn ghost" id="secClose">سكّر</button></div>
 </div></div>
+<!-- الماكينات (للمدير) -->
+<div class="over" id="mOver"><div class="sheet secs" style="max-width:620px">
+  <h2>الماكينات</h2>
+  <p style="margin:0 0 6px;color:var(--soft);font-size:14px">القسم اللي إله ماكينات مفعّلة، العملية فيه بتنختار من الماكينات. تغيير الاسم ما بيغيّر العمليات القديمة، بس بيمشي على حسابات النموذج المربوطة بالماكينة. الماكينة الموقوفة ما بتطلع بالنموذج.</p>
+  <div id="machList"></div>
+  <div class="r" style="margin-top:12px"><select id="machSec" style="flex:0 1 150px"></select><input type="text" id="machNew" placeholder="اسم ماكينة جديدة" maxlength="150"><button type="button" class="btn sm" id="machAdd">إضافة</button></div>
+  <div class="err" id="machErr"></div>
+  <div class="row"><button type="button" class="btn ghost" id="machClose">سكّر</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -259,7 +271,7 @@ async function start() {
   me = j.user; today = j.today;
   api('daily/machines').then(l => { MACHINES = l; }).catch(() => {});
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false;
-  $('back').hidden = me.role === 'hours'; $('toHours').hidden = !j.hours; $('secBtn').hidden = me.role !== 'admin';
+  $('back').hidden = me.role === 'hours'; $('toHours').hidden = !j.hours; $('secBtn').hidden = $('machBtn').hidden = me.role !== 'admin';
   sections = await api('daily/sections');
   if (!sections.length) { $('app').innerHTML = '<div class="card empty">ما في أقسام مفعّلة لحسابك. اطلب من المدير يعلّملك قسم.</div>'; return; }
   const saved = +localStorage.getItem('daily_sec');
@@ -526,6 +538,41 @@ $('secList').onclick = async e => {
   const body = b.dataset.ren ? { name: $('secList').querySelector(`input[data-id="${id}"]`).value } : { active: !s.active };
   try { await loadSecs(await api('daily/sections/' + id, { method: 'PUT', body })); $('secErr').textContent = ''; toast('انحفظ ✓'); }
   catch (err) { $('secErr').textContent = err.message; }
+};
+
+// ── الماكينات (للمدير) ──
+let allMachs = [];
+async function loadMachs(list) {
+  allMachs = list || await api('daily/machine-list');
+  if (!allSecs.length) allSecs = await api('daily/sections?all=1');
+  const secs = allSecs.filter(s => s.active || allMachs.some(m => m.section_id === s.id));
+  $('machList').innerHTML = secs.filter(s => allMachs.some(m => m.section_id === s.id)).map(s => {
+    const ms = allMachs.filter(m => m.section_id === s.id);
+    return `<h3>${esc(s.name)} <small style="color:var(--soft);font-weight:400">(${ms.filter(m => m.active).length} مفعّلة)</small></h3>` + ms.map((m, i) =>
+      `<div class="r${m.active ? '' : ' off'}"><input type="text" value="${esc(m.name)}" data-id="${m.id}" aria-label="اسم الماكينة">
+      ${m.accounts ? `<span class="acc">${m.accounts} حساب</span>` : ''}
+      <button type="button" class="btn ghost sm" data-mv="up" data-id="${m.id}" ${i ? '' : 'disabled'} aria-label="لفوق">▲</button>
+      <button type="button" class="btn ghost sm" data-mv="down" data-id="${m.id}" ${i < ms.length - 1 ? '' : 'disabled'} aria-label="لتحت">▼</button>
+      <button type="button" class="btn ghost sm" data-ren="${m.id}">حفظ الاسم</button>
+      <button type="button" class="btn ghost sm" data-tog="${m.id}">${m.active ? 'إيقاف' : 'تفعيل'}</button></div>`).join('');
+  }).join('') || '<p>ما في ماكينات لسا.</p>';
+  const cur = $('machSec').value;
+  $('machSec').innerHTML = allSecs.filter(s => s.active).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  if (cur) $('machSec').value = cur;
+}
+$('machBtn').onclick = () => { $('machErr').textContent = ''; loadMachs(); $('mOver').classList.add('on'); };
+$('machClose').onclick = async () => { $('mOver').classList.remove('on'); MACHINES = await api('daily/machines'); refresh(); };
+$('machAdd').onclick = async () => {
+  try { await loadMachs(await api('daily/machine-list', { method: 'POST', body: { section_id: +$('machSec').value, name: $('machNew').value } })); $('machNew').value = ''; $('machErr').textContent = ''; toast('انضافت ✓'); }
+  catch (err) { $('machErr').textContent = err.message; }
+};
+$('machList').onclick = async e => {
+  const b = e.target.closest('[data-ren],[data-tog],[data-mv]'); if (!b) return;
+  const id = +(b.dataset.ren || b.dataset.tog || b.dataset.id), m = allMachs.find(x => x.id === id);
+  const body = b.dataset.ren ? { name: $('machList').querySelector(`input[data-id="${id}"]`).value } : b.dataset.tog ? { active: !m.active } : { move: b.dataset.mv };
+  if (b.dataset.tog && m.active && m.accounts && !confirm(`في ${m.accounts} حساب نموذج مربوط بهاي الماكينة. بيضلوا يقدروا يسجّلوا عليها. توقفها من القائمة؟`)) return;
+  try { await loadMachs(await api('daily/machine-list/' + id, { method: 'PUT', body })); $('machErr').textContent = ''; if (!body.move) toast('انحفظ ✓'); }
+  catch (err) { $('machErr').textContent = err.message; }
 };
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const o of document.querySelectorAll('.over')) o.classList.remove('on'); });

@@ -17,7 +17,18 @@ const MACHINES = ['ماكينة سولفان 8000 فيدر A - JNB', 'ماكين
 // الأقسام اللي العملية فيها = ماكينة من قائمة
 const FLEXO_MACHINES = ['ماكينة طباعة فلكسو', 'ماكينة صناعة الاكياس الورقية وسط', 'ماكينة تصنيع اكياس ورقية صغير مع كعب', 'مقص لرولات الورق',
   'خط انتاج اكياس ورقية جامبو', 'ماكينة اكياس فلات', 'ماكينة تصنيع ايادي'];
+// القوائم الأولى بس: أول تشغيل بتنحط بجدول daily_machines، وبعدها المدير بيعدّلها من صفحة «الماكينات»
 const SECTION_MACHINES = { [MACHINE_SECTION]: MACHINES, 'فلكسو': FLEXO_MACHINES };
+let pool_ = null;
+// { القسم: [الماكينات المفعّلة] } — القسم اللي إله ماكينة مفعّلة وحدة عالأقل العملية فيه = ماكينة
+async function sectionMachines() {
+  const [rows] = await pool_.query(`SELECT s.name section, m.name FROM daily_machines m JOIN daily_sections s ON s.id=m.section_id
+    WHERE m.active=1 ORDER BY m.sort_order, m.id`);
+  const out = {};
+  for (const r of rows) (out[r.section] ||= []).push(r.name);
+  return out;
+}
+const machinesOf = async sectionName => (await sectionMachines())[sectionName] || null;
 const ammanDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Amman' });
 const COLS = ['shift', 'line', 'product', 'job_no', 'operation', 'quantity', 'start_time', 'end_time', 'downtime_min',
   'waste_operational', 'waste_external', 'workers', 'line_lead', 'item_status', 'note'];
@@ -110,6 +121,26 @@ async function init(pool) {
   const [have] = await pool.query('SELECT name FROM daily_sections');
   for (const [i, n] of DEFAULT_SECTIONS.entries())
     if (!have.some(x => x.name === n)) await pool.query('INSERT INTO daily_sections (name, sort_order) VALUES (?,?)', [n, i + 1]);
+
+  // ماكينات الأقسام. أول مرة لكل قسم بس (ما إله ولا ماكينة بالجدول) بتنحط القائمة اللي بالكود،
+  // فالماكينة اللي المدير بيوقفها أو بيغيّر اسمها ما بترجع.
+  pool_ = pool;
+  await pool.query(`CREATE TABLE IF NOT EXISTS daily_machines (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    section_id INT NOT NULL,
+    name VARCHAR(150) NOT NULL,
+    active TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_sec_name (section_id, name)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  for (const [secName, list] of Object.entries(SECTION_MACHINES)) {
+    const [[sec]] = await pool.query('SELECT id FROM daily_sections WHERE name=?', [secName]);
+    if (!sec) continue;
+    const [[{ n }]] = await pool.query('SELECT COUNT(*) n FROM daily_machines WHERE section_id=?', [sec.id]);
+    if (n > 0) continue;
+    for (const [i, m] of list.entries()) await pool.query('INSERT IGNORE INTO daily_machines (section_id, name, sort_order) VALUES (?,?,?)', [sec.id, m, i + 1]);
+    console.log(`✓ انحطّت ${list.length} ماكينة لقسم ${secName}`);
+  }
 
   // أيام الشيتات الورقية من daily-import.json، كلها معتمدة لأنها أيام خلصت.
   // كل يوم وقسم بينقل مرة وحدة بس (محفوظ بـ daily_imports)، فلما ينضاف شيت جديد للملف بينقل هو بس،
@@ -204,7 +235,54 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   const inList = ids => (ids.length ? ids : [0]);
 
   // قائمة ماكينات سراج (لنموذج التقرير ولصفحة المستخدمين)
-  app.get('/api/daily/machines', auth, (req, res) => res.json(SECTION_MACHINES)); // { القسم: [الماكينات] }
+  app.get('/api/daily/machines', auth, w(async (req, res) => res.json(await sectionMachines()))); // { القسم: [الماكينات المفعّلة] }
+
+  // ── صفحة الماكينات (للمدير): إضافة، تغيير اسم، إيقاف/تفعيل، ترتيب.
+  // العمليات القديمة بتضل بالاسم اللي انكتب وقتها. تغيير الاسم بيمشي على حسابات النموذج المربوطة بالماكينة.
+  const allMachines = async () => (await pool.query(`SELECT m.id, m.section_id, m.name, m.active, m.sort_order,
+      (SELECT COUNT(*) FROM users u WHERE u.role='machine' AND u.machine=m.name AND FIND_IN_SET(m.section_id, u.sections)) accounts
+    FROM daily_machines m ORDER BY m.section_id, m.sort_order, m.id`))[0].map(x => ({ ...x, active: !!x.active }));
+  const machineName = v => {
+    const n = String(v ?? '').replace(/\s+/g, ' ').trim();
+    if (!n) bad(400, 'اكتب اسم الماكينة');
+    if (n.length > 150) bad(400, 'اسم الماكينة طويل كثير');
+    if (n === '*') bad(400, 'اسم الماكينة مش صحيح');
+    return n;
+  };
+  const dupM = e => { if (e.code === 'ER_DUP_ENTRY') bad(409, 'في ماكينة بنفس الاسم بهاد القسم'); throw e; };
+  const getMachine = async id => { const [[m]] = await pool.query('SELECT * FROM daily_machines WHERE id=?', [+id]); if (!m) bad(404, 'الماكينة مش موجودة'); return m; };
+  const secNameOf = async id => (await pool.query('SELECT name FROM daily_sections WHERE id=?', [id]))[0][0]?.name || String(id);
+  r('get', '/machine-list', null, async (req, res) => res.json(await allMachines()));
+  r('post', '/machine-list', null, async (req, res) => {
+    const name = machineName(req.body.name), sec = Number(req.body.section_id);
+    const [[s]] = await pool.query('SELECT id FROM daily_sections WHERE id=?', [sec]);
+    if (!s) bad(400, 'اختار القسم');
+    const [[{ m }]] = await pool.query('SELECT COALESCE(MAX(sort_order),0) m FROM daily_machines WHERE section_id=?', [sec]);
+    const [x] = await pool.query('INSERT INTO daily_machines (section_id, name, sort_order) VALUES (?,?,?)', [sec, name, m + 1]).catch(dupM);
+    await audit.log(req, 'machine', 'add', x.insertId, null, { name, active: true }, `${await secNameOf(sec)} · ${name}`);
+    res.status(201).json(await allMachines());
+  });
+  r('put', '/machine-list/:id', null, async (req, res) => {
+    const old = await getMachine(req.params.id), set = {};
+    if (req.body.name !== undefined) set.name = machineName(req.body.name);
+    if (req.body.active !== undefined) set.active = req.body.active ? 1 : 0;
+    if (req.body.move === 'up' || req.body.move === 'down') {
+      const [list] = await pool.query('SELECT id, sort_order FROM daily_machines WHERE section_id=? ORDER BY sort_order, id', [old.section_id]);
+      const i = list.findIndex(x => x.id === old.id), j = req.body.move === 'up' ? i - 1 : i + 1;
+      if (j >= 0 && j < list.length) {
+        [list[i], list[j]] = [list[j], list[i]];
+        for (const [k, x] of list.entries()) await pool.query('UPDATE daily_machines SET sort_order=? WHERE id=?', [k + 1, x.id]);
+      }
+    }
+    if (Object.keys(set).length) {
+      await pool.query('UPDATE daily_machines SET ? WHERE id=?', [set, old.id]).catch(dupM);
+      if (set.name && set.name !== old.name)
+        await pool.query("UPDATE users SET machine=? WHERE role='machine' AND machine=? AND FIND_IN_SET(?, sections)", [set.name, old.name, old.section_id]);
+      const pick = o => ({ name: o.name, active: !!o.active });
+      await audit.log(req, 'machine', 'edit', old.id, pick(old), pick({ ...old, ...set }), `${await secNameOf(old.section_id)} · ${set.name || old.name}`);
+    }
+    res.json(await allMachines());
+  });
 
   // ── حساب «نموذج قسم بس» (role = machine): بيعبّي نموذج التقرير لقسمه بس، بتاريخ اليوم، وما بيشوف أي سجل.
   // بأقسام الماكينات (سراج، فلكسو) مربوط بماكينة وحدة (العملية = الماكينة). بباقي الأقسام بيكتب العملية.
@@ -214,14 +292,15 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const [[sec]] = id ? await pool.query('SELECT id, name FROM daily_sections WHERE id=?', [id])
       : await pool.query('SELECT id, name FROM daily_sections WHERE name=?', [MACHINE_SECTION]); // حسابات الماكينات القديمة بدون قسم
     if (!sec) bad(400, 'حسابك مش مربوط بقسم. احكي مع المدير');
-    return { ...sec, machines: !!SECTION_MACHINES[sec.name] };
+    const list = await machinesOf(sec.name);
+    return { ...sec, machines: !!list, list: list || [] };
   };
   app.get('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
     const date = ammanDate(), sec = await formSection(req.user);
     const [[d]] = await pool.query('SELECT status FROM daily_days WHERE work_date=? AND section_id=?', [date, sec.id]);
     const any = sec.machines && req.user.machine === '*';
     res.json({ name: req.user.full_name, section: sec.name, machine: sec.machines && !any ? req.user.machine : '', needs_machine: sec.machines && !any,
-      machines: any ? SECTION_MACHINES[sec.name] : null, date, status: d?.status || 'open',
+      machines: any ? sec.list : null, date, status: d?.status || 'open',
       hours: perms.has(req.user, 'hours_edit') });
   }));
   app.post('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
@@ -230,7 +309,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     await assertOpen(date, sec.id);
     // ماكينة وحدة: دايماً ماكينته. «كل الماكينات»: لازم يختار وحدة من ماكينات القسم
     let op = req.user.machine;
-    if (sec.machines && op === '*') { op = String(req.body?.operation || ''); if (!SECTION_MACHINES[sec.name].includes(op)) bad(400, 'اختار الماكينة'); }
+    if (sec.machines && op === '*') { op = String(req.body?.operation || ''); if (!sec.list.includes(op)) bad(400, 'اختار الماكينة'); }
     const e = parseEntry({ ...(req.body || {}), ...(sec.machines ? { operation: op } : {}) });
     await ensureDay(date, sec.id);
     const [x] = await pool.query('INSERT INTO daily_entries SET ?', { work_date: date, section_id: sec.id, created_by: req.user.id, ...e });
@@ -547,4 +626,4 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   });
 }
 
-module.exports = { init, routes, computeRow, totalsOf, spanMinutes, MACHINES, MACHINE_SECTION, SECTION_MACHINES };
+module.exports = { init, routes, computeRow, totalsOf, spanMinutes, MACHINES, MACHINE_SECTION, SECTION_MACHINES, machinesOf };
