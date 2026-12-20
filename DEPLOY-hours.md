@@ -39,3 +39,9 @@ Tested on a database created by `main` at 369de24: every existing row of `users`
 
 ## Rollback
 Deactivate umMo on the Users page first (older code treats unknown roles as supervisor), then `git checkout <old commit> -- . && pm2 restart enjaz`. The new tables can stay.
+
+## Team size and employee picker (عدد الافراد)
+- The name box is replaced by «عدد الافراد» (default 1) and one dropdown per person. Names come only from the new `hours_workers` list, so a misspelled or accidental new name can't be saved. A team is still stored as `صفا عاطف+رؤى`, so the sheet, the Excel download and the performance tab work as before.
+- New table `hours_workers` (additive). First start fills it with the 16 base names.
+- Admin: «العاملات» link above the count adds a name or hides one. Hidden names leave old rows untouched.
+- Deploy: `git pull origin main && pm2 restart enjaz`. Expect `✓ انعملت قائمة العاملات (16 اسم)`.

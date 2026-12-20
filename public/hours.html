@@ -57,6 +57,20 @@ td small{display:block;color:var(--soft);font-size:13px}
 .gn small{color:var(--soft);font-size:13px}
 .empty{color:var(--soft);text-align:center;padding:20px}
 .wide main,.wide .top{max-width:1400px}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:52px;height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:26px;font-weight:500;flex:none;cursor:pointer}
+.step output{min-width:48px;text-align:center;font-size:26px;font-weight:500}
+.people{display:grid;gap:8px}
+.person{display:flex;align-items:center;gap:8px}
+.person span{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accBg);color:var(--acc);display:grid;place-items:center;font-size:14px;font-weight:500}
+select{width:100%;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;font:inherit;font-size:19px;min-height:52px;color:inherit}
+.lrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lrow button{border:0;background:none;color:var(--acc);font:inherit;font-size:15px;cursor:pointer;text-decoration:underline}
+.wl{list-style:none;margin:8px 0;padding:0;max-height:50vh;overflow:auto}
+.wl li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.wl li span{flex:1}.wl li small{color:var(--soft);font-size:13px}
+.wl li.off span{color:var(--soft);text-decoration:line-through}
+.wl button{border:2px solid var(--line);background:#fff;border-radius:10px;padding:4px 10px;font:inherit;font-size:14px;cursor:pointer}
 .tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:2px solid var(--line);background:#fff;border-radius:10px;min-height:44px;padding:0 12px;font-size:16px;cursor:pointer}
@@ -150,7 +164,9 @@ td.detc small{color:var(--acc);display:block}
       </div>
 
       <div class="card">
-        <div class="f"><label class="l" for="name">الاسم</label><input type="text" id="name" list="names" required></div>
+        <div class="f"><div class="lrow"><label class="l" id="cntL">عدد الافراد</label><button type="button" id="wkOpen" hidden>العاملات</button></div>
+          <div class="step" role="group" aria-labelledby="cntL"><button type="button" id="cntDn" aria-label="أقل">−</button><output id="cnt" aria-live="polite">1</output><button type="button" id="cntUp" aria-label="أكثر">+</button></div></div>
+        <div class="f"><label class="l" id="peopleL">الاسم</label><div class="people" id="people" role="group" aria-labelledby="peopleL"></div></div>
         <div class="row f">
           <div><label class="l" for="from">من الساعة</label><input type="time" id="from" required></div>
           <div><label class="l" for="to">لحد الساعة</label><input type="time" id="to" required></div>
@@ -200,7 +216,7 @@ td.detc small{color:var(--acc);display:block}
   </div>
 </main>
 
-<datalist id="names"></datalist><datalist id="wos"></datalist><datalist id="custs"></datalist><datalist id="prods"></datalist>
+<datalist id="wos"></datalist><datalist id="custs"></datalist><datalist id="prods"></datalist>
 
 <dialog id="ntDlg" style="border:none;border-radius:16px;padding:16px;max-width:520px;width:calc(100% - 24px)">
   <b style="font-size:18px">الملاحظات</b>
@@ -209,6 +225,15 @@ td.detc small{color:var(--acc);display:block}
   <div class="msg" id="ntMsg" aria-live="polite"></div>
   <div class="btns" style="display:flex;gap:8px;margin-top:14px"><button type="button" class="go" id="ntSave" style="flex:1;min-height:46px;border-radius:12px;font-size:17px;cursor:pointer;background:var(--btn);border:2px solid var(--btn);color:#fff">حفظ</button>
     <button type="button" id="ntCancel" style="flex:1;min-height:46px;border-radius:12px;font-size:17px;cursor:pointer;border:2px solid var(--line);background:#fff">إلغاء</button></div>
+</dialog>
+<dialog id="wkDlg" style="border:none;border-radius:16px;padding:16px;max-width:460px;width:calc(100% - 24px)">
+  <b style="font-size:18px">العاملات</b>
+  <div class="det" style="margin-top:4px;font-size:14px;color:var(--soft)">هاي الأسماء اللي بتنختار بفورم التسجيل. المخفية ما بتطلع بالفورم، وسطورها القديمة بتضل زي ما هي.</div>
+  <ul class="wl" id="wkList"></ul>
+  <div style="display:flex;gap:8px"><input type="text" id="wkName" placeholder="اسم جديد" maxlength="60" style="min-height:46px;font-size:17px">
+    <button type="button" id="wkAdd" style="flex:none;min-height:46px;border-radius:12px;font-size:17px;cursor:pointer;background:var(--btn);border:2px solid var(--btn);color:#fff;padding:0 16px">إضافة</button></div>
+  <div class="msg" id="wkMsg" aria-live="polite"></div>
+  <button type="button" id="wkClose" style="width:100%;margin-top:8px;min-height:46px;border-radius:12px;font-size:17px;cursor:pointer;border:2px solid var(--line);background:#fff">سكّر</button>
 </dialog>
 <dialog id="edDlg">
   <b style="font-size:18px">تفاصيل المنتج</b>
@@ -230,7 +255,7 @@ td.detc small{color:var(--acc);display:block}
 const $ = id => document.getElementById(id);
 const BREAKS = { lunch: 30, prayer: 20, evening: 10 };
 const KEEP = 'wh_last'; // آخر أمر عمل ووقت واستراحات، عشان ما تنكتب لكل عاملة من جديد
-let orders = {}, lists = {}, isAdmin = false, canColor = false, SP = {};
+let orders = {}, lists = {}, isAdmin = false, canColor = false, SP = {}, NAMES = [], MAXP = 10;
 const SPEC = ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle'], BAG = ['pieces', 'reinf', 'bottom', 'handle'];
 // تفاصيل المنتج من الاختيارات: «كيس - حجم كبير - قطعتين - مع تقوية - قالب - تركيب ايدين شبر»
 function buildDetails() {
@@ -307,7 +332,7 @@ $('login').onsubmit = async e => {
 async function suggest() {
   const j = await api('api/hours/suggest');
   orders = j.orders; lists = j.lists || {}; isAdmin = !!j.admin; canColor = isAdmin || !j.viewOnly;
-  $('names').innerHTML = opts(j.names);
+  NAMES = j.names || []; MAXP = j.max_people || MAXP; drawPeople();
   $('wos').innerHTML = opts(Object.keys(orders));
   $('custs').innerHTML = opts(Object.values(orders).map(o => o.customer));
   $('prods').innerHTML = opts(Object.values(orders).map(o => o.product));
@@ -318,7 +343,7 @@ async function start() {
   const j = await suggest();
   $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role === 'hours';
   if (j.role === 'machine') { $('back').href = 'machine.html'; $('back').textContent = 'نموذج القسم'; }
-  $('toDaily').hidden = !j.daily; $('tKpi').hidden = !j.admin; $('tRec').hidden = !j.admin;
+  $('wkOpen').hidden = !j.admin; $('toDaily').hidden = !j.daily; $('tKpi').hidden = !j.admin; $('tRec').hidden = !j.admin;
   setupSpec();
   // مشاهد بس (زي المشرف اللي انعطى صلاحية عرض): الجدول بدون فورم التسجيل
   if (j.viewOnly) { $('tAdd').hidden = true; $('out').hidden = j.role !== 'hours'; tab('view'); return; }
@@ -328,8 +353,55 @@ async function start() {
   for (const k of ['lunch', 'prayer', 'evening']) if (k in last) $(k).checked = last[k];
   SP = { ...(last.spec || {}) }; syncSpec();
   showNet(); load();
-  $('name').focus();
+  $('people').querySelector('select')?.focus();
 }
+
+// عدد الافراد: الافتراضي واحد. لكل فرد قائمة يختار منها اسم (ما في كتابة، عشان ما يصير اسم غلط أو جديد)
+let picked = [''];
+function drawPeople() {
+  const taken = new Set(picked.filter(Boolean));
+  $('cnt').value = picked.length;
+  $('cntDn').disabled = picked.length <= 1; $('cntUp').disabled = picked.length >= MAXP;
+  $('peopleL').textContent = picked.length > 1 ? 'الأسماء' : 'الاسم';
+  $('people').innerHTML = picked.map((v, i) => `<div class="person">${picked.length > 1 ? `<span>${i + 1}</span>` : ''}
+    <select data-i="${i}" aria-label="الفرد ${i + 1}" required><option value="">اختاري الاسم…</option>
+    ${[...new Set([...NAMES, ...(v && !NAMES.includes(v) ? [v] : [])])].map(n => `<option value="${esc(n)}"${n === v ? ' selected' : ''}${n !== v && taken.has(n) ? ' disabled' : ''}>${esc(n)}</option>`).join('')}
+    </select></div>`).join('');
+}
+function setCount(n) {
+  n = Math.max(1, Math.min(MAXP, n));
+  picked = Array.from({ length: n }, (_, i) => picked[i] || '');
+  drawPeople();
+}
+$('cntUp').onclick = () => { setCount(picked.length + 1); $('people').querySelector(`select[data-i="${picked.length - 1}"]`)?.focus(); };
+$('cntDn').onclick = () => setCount(picked.length - 1);
+$('people').addEventListener('change', e => {
+  const sel = e.target.closest('select'); if (!sel) return;
+  picked[+sel.dataset.i] = sel.value; drawPeople();
+  const next = $('people').querySelector(`select[data-i="${+sel.dataset.i + 1}"]`);
+  (next && !next.value ? next : $('people').querySelector(`select[data-i="${sel.dataset.i}"]`)).focus();
+});
+
+// قائمة العاملات (للمدير)
+async function loadWorkers() {
+  const { rows } = await api('api/hours/workers');
+  $('wkList').innerHTML = rows.map(w => `<li class="${w.active ? '' : 'off'}"><span>${esc(w.name)}</span><small>${w.used ? w.used + ' سطر' : ''}</small>
+    <button type="button" data-id="${w.id}" data-on="${w.active ? 0 : 1}">${w.active ? 'إخفاء' : 'رجّعها'}</button></li>`).join('');
+}
+$('wkOpen').onclick = async () => { $('wkMsg').textContent = ''; $('wkName').value = ''; $('wkDlg').showModal(); try { await loadWorkers(); } catch (err) { $('wkMsg').textContent = err.message; } };
+$('wkClose').onclick = () => $('wkDlg').close();
+$('wkDlg').addEventListener('close', () => suggest());
+$('wkList').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try { await api('api/hours/workers/' + b.dataset.id, { method: 'PUT', body: JSON.stringify({ active: b.dataset.on === '1' }) }); await loadWorkers(); }
+  catch (err) { $('wkMsg').textContent = err.message; }
+};
+$('wkAdd').onclick = async () => {
+  const name = $('wkName').value.trim(); if (!name) return;
+  try { await api('api/hours/workers', { method: 'POST', body: JSON.stringify({ name }) }); $('wkName').value = ''; $('wkMsg').className = 'msg good'; $('wkMsg').textContent = '✓ انضافت ' + name; await loadWorkers(); }
+  catch (err) { $('wkMsg').className = 'msg bad'; $('wkMsg').textContent = err.message; }
+};
+$('wkName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('wkAdd').click(); } });
 
 // رقم أمر عمل معروف: الزبون ووصف المنتج وتفاصيله بيتعبّوا لحالهم، من ساعات العمل أو من عمليات حمزة
 let orderInfo = null;
@@ -367,7 +439,7 @@ async function load() {
           <td class="num"><b>${hm(r.minutes)}</b></td><td class="num">${r.qty ?? ''}</td>
           <td><button type="button" class="x" data-id="${r.id}" data-name="${esc(r.name)}" aria-label="حذف">×</button></td></tr>`;
       }).join('')}</tbody></table>
-      <div class="gf"><span>عدد العمال: ${g.rows.length}</span><span>مجموع الانتاج: ${qty}</span></div>
+      <div class="gf"><span>عدد العمال: ${g.rows.reduce((s, r) => s + r.name.split('+').filter(x => x.trim()).length, 0)}</span><span>مجموع الانتاج: ${qty}</span></div>
       <div class="gn"><textarea data-wo="${esc(g.wo)}" placeholder="الملاحظات">${esc(notes[g.wo])}</textarea><small></small></div>
     </div>`;
   }).join('') : '<div class="empty">لسا ما في ولا اسم مسجّل بهاد اليوم</div>';
@@ -391,11 +463,12 @@ $('list').addEventListener('change', async e => {
 $('form').onsubmit = async e => {
   e.preventDefault();
   const n = calc();
+  if (picked.some(x => !x)) { $('people').querySelector('select:invalid, select')?.focus(); return say(picked.length > 1 ? 'اختاري اسم لكل فرد' : 'اختاري الاسم', true); }
   if (n === -1) return say('وقت النهاية لازم يكون بعد وقت البداية', true);
   if (n !== null && n <= 0) return say('الاستراحات أكثر من وقت الشغل', true);
   const body = {
     date: $('date').value, work_order: $('wo').value, customer: $('cust').value, product: $('prod').value,
-    name: $('name').value, start: $('from').value, end: $('to').value,
+    names: picked, start: $('from').value, end: $('to').value,
     lunch: $('lunch').checked, prayer: $('prayer').checked, evening: $('evening').checked, qty: $('qty').value, note: $('note').value,
     ...Object.fromEntries(SPEC.map(k => [k, SP[k] || ''])), details: $('det').value,
   };
@@ -405,7 +478,7 @@ $('form').onsubmit = async e => {
     localStorage.setItem(KEEP, JSON.stringify({ wo: body.work_order, cust: body.customer, prod: body.product,
       from: body.start, to: body.end, lunch: body.lunch, prayer: body.prayer, evening: body.evening, spec: SP, det: body.details }));
     say(`✓ انحفظ: ${row.name} — ${hm(row.minutes)} ساعة`);
-    $('name').value = ''; $('qty').value = ''; $('note').value = ''; $('name').focus();
+    picked = ['']; drawPeople(); $('qty').value = ''; $('note').value = ''; $('people').querySelector('select').focus();
     load(); suggest();
   } catch (err) { say(err.message, true); }
   $('save').disabled = false;
