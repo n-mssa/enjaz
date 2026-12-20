@@ -222,6 +222,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const ids = (await allSections()).map(x => x.id);
     if (u.role === 'admin') return ids;
     const mine = String(u.sections || '').split(',').filter(Boolean).map(Number);
+    if (u.role === 'machine') return ids.filter(i => i === mine[0]); // حساب النموذج: قسمه بس، وبدون قسم ولا شي
     return mine.length ? ids.filter(i => mine.includes(i)) : ids;
   };
   const sectionParam = async (req, v) => {
@@ -301,7 +302,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const any = sec.machines && req.user.machine === '*';
     res.json({ name: req.user.full_name, section: sec.name, machine: sec.machines && !any ? req.user.machine : '', needs_machine: sec.machines && !any,
       machines: any ? sec.list : null, date, status: d?.status || 'open',
-      hours: perms.has(req.user, 'hours_edit') });
+      hours: perms.has(req.user, 'hours_edit'), reports: perms.has(req.user, 'daily_view') });
   }));
   app.post('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
     const date = ammanDate(), sec = await formSection(req.user);

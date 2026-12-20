@@ -271,7 +271,8 @@ async function start() {
   me = j.user; today = j.today;
   api('daily/machines').then(l => { MACHINES = l; }).catch(() => {});
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false;
-  $('back').hidden = me.role === 'hours'; $('toHours').hidden = !j.hours; $('secBtn').hidden = $('machBtn').hidden = me.role !== 'admin';
+  $('back').hidden = me.role === 'hours';
+  if (me.role === 'machine') { $('back').href = 'machine.html'; $('back').textContent = 'رجوع للنموذج'; } $('toHours').hidden = !j.hours; $('secBtn').hidden = $('machBtn').hidden = me.role !== 'admin';
   sections = await api('daily/sections');
   if (!sections.length) { $('app').innerHTML = '<div class="card empty">ما في أقسام مفعّلة لحسابك. اطلب من المدير يعلّملك قسم.</div>'; return; }
   const saved = +localStorage.getItem('daily_sec');

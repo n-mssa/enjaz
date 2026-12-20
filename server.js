@@ -207,7 +207,9 @@ const auth = wrap(async (req, res, next) => {
   // (ولو المدير علّم «ساعات العمل»، كمان صفحة ساعات العمل — الطريقة الصينية)
   const path = req.originalUrl.split('?')[0];
   if (u.role === 'machine' && !/^\/api\/(daily\/machines?|orders\/[^/]+|me|me\/password)$/.test(path)
-    && !(perms.has(u, 'hours_edit') && /^\/api\/hours(\/|$)/.test(path)))
+    && !(perms.has(u, 'hours_edit') && /^\/api\/hours(\/|$)/.test(path))
+    // «يشوف تقارير قسمه»: قراءة بس لتقرير قسمه (الأقسام محصورة بقسمه من daily.js)
+    && !(perms.has(u, 'daily_view') && req.method === 'GET' && /^\/api\/daily\/(me|sections|day|calendar|pending|summary|suggest|export\.xlsx)$/.test(path)))
     return fail(res, 403, 'هاد الحساب لتسجيل الماكينة بس');
   req.user = u;
   next();
@@ -413,7 +415,8 @@ app.get('/api/users', auth, adminOnly, wrap(async (req, res) => {
 
 // حساب «نموذج قسم بس»: قسم واحد، وإذا القسم إله ماكينات (سراج، فلكسو) لازم ماكينة منه
 // حساب النموذج: الصلاحية الإضافية الوحيدة المسموحة هي تسجيل ساعات العمل
-const formPerms = list => perms.cleanPerms((Array.isArray(list) ? list : []).filter(k => k === 'hours_edit'));
+// حساب النموذج: الصلاحيات الإضافية المسموحة: تسجيل ساعات العمل، وعرض تقارير قسمه (عرض بس)
+const formPerms = list => perms.cleanPerms((Array.isArray(list) ? list : []).filter(k => k === 'hours_edit' || k === 'daily_view'));
 async function formAccount(sectionsIn, machineIn) {
   const ids = (Array.isArray(sectionsIn) ? sectionsIn : []).map(Number).filter(Boolean);
   if (ids.length !== 1) return 'اختار قسم واحد بس لحساب النموذج';
