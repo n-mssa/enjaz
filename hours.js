@@ -47,6 +47,20 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     PRIMARY KEY (work_date, work_order)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
+  // قائمة العاملات: الاسم بالفورم بينختار منها بس (عشان ما ينكتب اسم غلط أو اسم جديد بالغلط).
+  // المدير بيضيف ويخفي من زر «العاملات». أول مرة بتتعبّى من الأسماء الأساسية.
+  await pool.query(`CREATE TABLE IF NOT EXISTS hours_workers (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(60)  NOT NULL UNIQUE,
+    active     TINYINT(1)   NOT NULL DEFAULT 1,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  const [[{ w }]] = await pool.query('SELECT COUNT(*) w FROM hours_workers');
+  if (w === 0) {
+    for (const nm of SEED_NAMES) await pool.query('INSERT IGNORE INTO hours_workers (name) VALUES (?)', [nm]);
+    console.log(`✓ انعملت قائمة العاملات (${SEED_NAMES.length} اسم)`);
+  }
+
   // ترقية: تفاصيل المنتج اللي بتختارها أم محمد (كيس/علبة، الحجم، القطع، اليد…) — أعمدة جديدة فاضية، ما بتغيّر أي سطر
   for (const [col, def] of SPEC_COLS) {
     const [[{ c }]] = await pool.query(`SELECT COUNT(*) c FROM information_schema.COLUMNS
@@ -106,10 +120,24 @@ const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m && +m[1] 
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T00:00:00Z'));
 const s = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-function clean(b, LISTS) {
+const MAX_PEOPLE = 10;
+// الأسماء: من قائمة العاملات بس. أكثر من شخص بينحفظوا «نور+صفا» (نفس شكل الشيت، والتحليل بيقسمها)
+function pickNames(b, workers) {
+  const list = (Array.isArray(b.names) ? b.names : String(b.name ?? '').split('+')).map(x => s(x, 60));
+  if (!list.length || list.some(x => !x)) return { error: 'اختاري اسم لكل فرد' };
+  if (list.length > MAX_PEOPLE) return { error: `أكثر إشي ${MAX_PEOPLE} أفراد بالسطر` };
+  if (new Set(list).size !== list.length) return { error: 'نفس الاسم مختار مرتين' };
+  const bad = list.find(x => !workers.includes(x));
+  if (bad) return { error: `«${bad}» مش بقائمة العاملات. اطلبي من المدير يضيفها` };
+  return { name: list.join('+') };
+}
+
+function clean(b, LISTS, workers) {
+  const { name, error } = pickNames(b, workers);
+  if (error) return error;
   const r = {
     work_date: s(b.date, 10), work_order: s(b.work_order, 30), customer: s(b.customer, 150), product: s(b.product, 200),
-    name: s(b.name, 100), start_time: s(b.start, 5), end_time: s(b.end, 5),
+    name, start_time: s(b.start, 5), end_time: s(b.end, 5),
     lunch: b.lunch ? 1 : 0, prayer: b.prayer ? 1 : 0, evening: b.evening ? 1 : 0,
     qty: b.qty === '' || b.qty == null ? null : Number(b.qty), details: s(b.details, 255),
   };
@@ -118,7 +146,6 @@ function clean(b, LISTS) {
   r.details = buildDetails(r); // ما بتنكتب باليد: دايماً من الاختيارات
   if (!isDate(r.work_date)) return 'التاريخ مش صحيح';
   if (!r.work_order) return 'اكتب رقم أمر العمل';
-  if (!r.name) return 'اكتب اسم العاملة';
   const a = toMin(r.start_time), z = toMin(r.end_time);
   if (a === null) return 'اكتب من الساعة كم';
   if (z === null) return 'اكتب لحد الساعة كم';
@@ -167,19 +194,50 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
 
   // اقتراحات: الأسماء، وأوامر العمل مع اسم الزبون ووصف المنتج (آخر قيمة لكل أمر)
   g('get', '/suggest', async (req, res) => {
-    const [nm] = await pool.query('SELECT DISTINCT name FROM work_hours WHERE imported=0');
     const [os] = await pool.query(`SELECT w.work_order, w.customer, w.product, w.details, ${SPEC.map(k => 'w.' + k).join(', ')} FROM work_hours w
       JOIN (SELECT work_order, MAX(id) id FROM work_hours GROUP BY work_order) l ON l.id=w.id`);
-    const names = [...new Set([...SEED_NAMES, ...nm.map(x => x.name)])].sort((a, b) => a.localeCompare(b, 'ar'));
+    const names = await activeWorkers();
     const orders = Object.fromEntries(os.map(o => [o.work_order, { customer: o.customer, product: o.product, details: o.details,
       spec: Object.fromEntries(SPEC.map(k => [k, o[k]])) }]));
     const lists = Object.fromEntries(SPEC.map(k => [k, LISTS[k]]));
-    res.json({ names, orders, lists, role: req.user.role, viewOnly: !canEdit(req.user), admin: req.user.role === 'admin',
+    res.json({ names, max_people: MAX_PEOPLE, orders, lists, role: req.user.role, viewOnly: !canEdit(req.user), admin: req.user.role === 'admin',
       daily: perms.has(req.user, 'daily_view', 'daily_edit', 'daily_approve') });
   });
 
+  const activeWorkers = async () => (await pool.query('SELECT name FROM hours_workers WHERE active=1'))[0]
+    .map(x => x.name).sort((a, b) => a.localeCompare(b, 'ar'));
+
+  // قائمة العاملات: المدير بس بيضيف ويخفي (اللي بتسجّل بتختار منها)
+  const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'));
+  app.get('/api/hours/workers', auth, adminOnly, wrap(async (req, res) => {
+    const [rows] = await pool.query(`SELECT w.id, w.name, w.active,
+      (SELECT COUNT(*) FROM work_hours h WHERE h.name=w.name OR h.name LIKE CONCAT(w.name,'+%') OR h.name LIKE CONCAT('%+',w.name)
+        OR h.name LIKE CONCAT('%+',w.name,'+%')) used
+      FROM hours_workers w`);
+    res.json({ rows: rows.map(r => ({ ...r, active: !!r.active, used: +r.used })).sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'ar')) });
+  }));
+  app.post('/api/hours/workers', auth, adminOnly, wrap(async (req, res) => {
+    const name = s(req.body?.name, 60);
+    if (!name) return fail(res, 400, 'اكتب الاسم');
+    if (name.includes('+')) return fail(res, 400, 'اسم وحدة بس، بدون +');
+    const [[old]] = await pool.query('SELECT id, active FROM hours_workers WHERE name=?', [name]);
+    if (old?.active) return fail(res, 409, 'الاسم موجود بالقائمة');
+    if (old) await pool.query('UPDATE hours_workers SET active=1 WHERE id=?', [old.id]);
+    else await pool.query('INSERT INTO hours_workers (name) VALUES (?)', [name]);
+    await audit.log(req, 'workers', 'add', old?.id ?? name, null, { name }, `قائمة العاملات · ${name}`);
+    res.status(201).json({ ok: true });
+  }));
+  app.put('/api/hours/workers/:id', auth, adminOnly, wrap(async (req, res) => {
+    const [[old]] = await pool.query('SELECT id, name, active FROM hours_workers WHERE id=?', [+req.params.id]);
+    if (!old) return fail(res, 404, 'الاسم مش موجود');
+    const active = req.body?.active ? 1 : 0;
+    await pool.query('UPDATE hours_workers SET active=? WHERE id=?', [active, old.id]);
+    await audit.log(req, 'workers', 'edit', old.id, { active: !!old.active }, { active: !!active }, `قائمة العاملات · ${old.name}`);
+    res.json({ ok: true });
+  }));
+
   g('post', '', async (req, res) => {
-    const r = clean(req.body, LISTS);
+    const r = clean(req.body, LISTS, await activeWorkers());
     if (typeof r === 'string') return fail(res, 400, r);
     const [x] = await pool.query('INSERT INTO work_hours SET ?', { ...r, user_id: req.user.id });
     const [[row]] = await pool.query(ROW_SQL + ' WHERE id=?', [x.insertId]);
