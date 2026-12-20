@@ -39,8 +39,18 @@ h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.1;font-weight:500}
 .who img{width:26px;height:26px;border-radius:50%}
 .who:empty{display:none}
 .by{font-size:13px;color:var(--soft)}
-.lock{font-size:13px;color:var(--soft)}
-@media(max-width:600px){.brand img{height:50px}}
+.lock{font-size:13px;color:var(--soft);white-space:nowrap}
+@media(max-width:600px){
+  /* الهيدر على الموبايل: الشعار جنب العنوان بس، والقائمة بعرض الشاشة كلها تحت */
+  header{padding-top:16px}
+  .brand{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;width:100%}
+  .brand>div{display:contents}
+  .brand img{height:46px;grid-row:1/span 2;grid-column:1}
+  .brand h1,.brand .sub{grid-column:2}
+  .brand .who,.brand .nav{grid-column:1/-1;justify-self:start}
+  .brand .nav{justify-self:stretch}
+  .nav button{flex:1 1 auto}
+}
 .btn{border:0;border-radius:14px;min-height:52px;padding:0 22px;font-weight:500;font-size:17px}
 .add{background:#de5e49;color:#fff}
 .ghost{background:transparent;border:2px solid currentColor}
@@ -177,6 +187,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 .badge.ad{background:var(--accBg);color:var(--acc)}
 .badge.off{background:#b3261e22;color:var(--red)}
 .tick{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer;min-height:50px;user-select:none;margin-bottom:8px;background:var(--card)}
+.f>label.tick{display:flex;font-weight:300;font-size:16px}
 .tick input{width:24px;height:24px;accent-color:var(--acc);flex:none;margin:0}
 .tick:has(input:checked){border-color:var(--acc);background:var(--accBg)}
 .ucard .meta .tag{font-size:12px}
@@ -254,7 +265,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
   .st tbody td:has(.rng){grid-column:1/-1}
   .st tbody td[data-l=""]::before{content:none}
   .st tbody td:empty{display:none}
-  .st tbody td[dir=ltr]{white-space:nowrap;text-align:end}
+  .st tbody td[dir=ltr]{white-space:nowrap;text-align:end;font-size:13px}
   .grow.on,.grow:hover{background:var(--chip)}
   .grow.on>th,.grow:hover>th{background:transparent}
   .det{border:0!important;padding:0!important;background:transparent!important}
@@ -265,6 +276,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
   .rng{min-inline-size:0;margin-top:6px}
   .hbar{inline-size:50px}
   .stbar input{flex-basis:100%}
+  @media(max-width:360px){.st tbody td[dir=ltr]{white-space:normal}}
   #stDept,#stRange,#pRange,#stSort{flex-wrap:nowrap}
 }
 </style>
