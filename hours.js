@@ -273,10 +273,10 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     .map(x => [x.name, parseSchedule(x.schedule)]).filter(x => x[1]));
   const activeWorkers = async () => (await pool.query('SELECT name FROM hours_workers WHERE active=1'))[0]
     .map(x => x.name).sort((a, b) => a.localeCompare(b, 'ar'));
-
-  // قائمة العاملات: المدير بيشوف القائمة وبيخفي. الإضافة للمدير وللي بتسجّل الساعات (اسم ناقص من القائمة)
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'));
-  app.get('/api/hours/workers', auth, adminOnly, wrap(async (req, res) => {
+  // «تعديل الأسماء»: المدير، واللي عندها «ساعات العمل: تسجيل» (إضافة، إخفاء، والدوام)
+  const adminOrEditor = (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'ما عندك صلاحية على قائمة الأسماء'));
+  app.get('/api/hours/workers', auth, adminOrEditor, wrap(async (req, res) => {
     const [rows] = await pool.query(`SELECT w.id, w.name, w.active, w.schedule,
       (SELECT COUNT(*) FROM work_hours h WHERE h.name=w.name OR h.name LIKE CONCAT(w.name,'+%') OR h.name LIKE CONCAT('%+',w.name)
         OR h.name LIKE CONCAT('%+',w.name,'+%')) used
@@ -284,7 +284,6 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     res.json({ default_schedule: DEFAULT_SCHEDULE, rows: rows.map(r => ({ ...r, active: !!r.active, used: +r.used,
       custom: !!(r.schedule && parseSchedule(r.schedule)), schedule: (r.schedule && parseSchedule(r.schedule)) || DEFAULT_SCHEDULE })).sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'ar')) });
   }));
-  const adminOrEditor = (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'ما عندك صلاحية تضيفي اسم'));
   app.post('/api/hours/workers', auth, adminOrEditor, wrap(async (req, res) => {
     const name = s(req.body?.name, 60);
     if (!name) return fail(res, 400, 'اكتب الاسم');
@@ -296,7 +295,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     await audit.log(req, 'workers', 'add', old?.id ?? name, null, { name }, `قائمة العاملات · ${name}`);
     res.status(201).json({ ok: true });
   }));
-  app.put('/api/hours/workers/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.put('/api/hours/workers/:id', auth, adminOrEditor, wrap(async (req, res) => {
     const [[old]] = await pool.query('SELECT id, name, active, schedule FROM hours_workers WHERE id=?', [+req.params.id]);
     if (!old) return fail(res, 404, 'الاسم مش موجود');
     // الدوام: سبع أيام [من، لحد] أو null للعطلة. reset = يرجع للافتراضي
