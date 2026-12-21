@@ -277,7 +277,7 @@ td.detc small{color:var(--acc);display:block}
 <script>
 const $ = id => document.getElementById(id);
 const BREAKS = { lunch: 30, prayer: 20, evening: 10 };
-const KEEP = 'wh_last'; // آخر أمر عمل ووقت واستراحات، عشان ما تنكتب لكل عاملة من جديد
+const KEEP = 'wh_last'; // آخر أمر عمل ووقت واستراحات، عشان ما تنكتب لكل اسم من جديد
 let orders = {}, lists = {}, isAdmin = false, canColor = false, SP = {}, NAMES = [], MAXP = 10;
 const SPEC = ['unit', 'size', 'pieces', 'reinf', 'bottom', 'handle'], BAG = ['pieces', 'reinf', 'bottom', 'handle'];
 // تفاصيل المنتج من الاختيارات: «كيس - حجم كبير - قطعتين - مع تقوية - قالب - تركيب ايدين شبر»
@@ -317,7 +317,7 @@ function shade(d) {
 const KEYS = [[-0.3, '−30%', ' أو أقل', 'تحت المعدل كثير'], [-0.2, '−20%', '', 'تحت المعدل'], [-0.1, '−10%', '', 'تحت المعدل شوي'], [0, '±5%', '', 'عند المعدل'],
   [0.1, '+10%', '', 'فوق المعدل شوي'], [0.2, '+20%', '', 'فوق المعدل'], [0.3, '+30%', ' أو أكثر', 'فوق المعدل كثير']];
 const legendHtml = () => `<b>مفتاح الألوان</b><div class="keys">${KEYS.map(([d, n, t, s]) => `<span style="background:${shade(d)}"><bdi dir="ltr">${n}</bdi>${t}<small>${s}</small></span>`).join('')}</div>
-  <p>اسم العاملة: معدلها بالساعة مقارنة بمعدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. السطر اللي فيه «+» بيتقسم على عدد الأسماء.
+  <p>الاسم: المعدل بالساعة مقارنة بمعدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. السطر اللي فيه «+» بيتقسم على عدد الأسماء.
   «معدل المنتج بالمرات السابقة»: معدل الفرد لنفس نوع المنتج (نفس «تفاصيل المنتج») بكل الأيام اللي قبل، وجنبه ▲ تحسّن أو ▼ تراجع اليوم. إذا التفاصيل فاضية بناخذ آخر تفاصيل انكتبت لنفس رقم الأمر ونفس وصف المنتج، وإذا ما في بنقارن بوصف المنتج، وإذا فاضي برقم أمر العمل.</p>`;
 const BASIS = { d: 'حسب تفاصيل المنتج', di: 'حسب تفاصيل المنتج (من آخر مرة انكتبت لنفس الأمر)', p: 'حسب وصف المنتج', wo: 'حسب أمر العمل' };
 const pct = d => { const v = Math.round(d * 100); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%'; };
@@ -380,7 +380,7 @@ async function start() {
 }
 
 // عدد الافراد: الافتراضي واحد. لكل فرد قائمة يختار منها اسم (ما في كتابة حرة، عشان ما يصير نفس الاسم بكذا شكل).
-// اسم ناقص: «+ اسم جديد…» آخر القائمة بيضيفه للقائمة (والمدير بيقدر يخفيه من «العاملات»)
+// اسم ناقص: «+ اسم جديد…» آخر القائمة بيضيفه للقائمة (والمدير بيقدر يخفيه من «تعديل الأسماء»)
 let picked = [''];
 function drawPeople() {
   const taken = new Set(picked.filter(Boolean));
@@ -450,7 +450,7 @@ $('extra').addEventListener('input', e => {
   refreshFollow();
 });
 async function addName(i) {
-  const raw = prompt('اسم العاملة الجديدة (اسم وحدة):');
+  const raw = prompt('الاسم الجديد (اسم واحد):');
   const name = (raw || '').replace(/\s+/g, ' ').trim();
   if (!name) { drawPeople(); return; }
   const have = NAMES.find(n => n === name);
@@ -472,7 +472,7 @@ $('people').addEventListener('change', e => {
   (next && !next.value ? next : $('people').querySelector(`select[data-i="${sel.dataset.i}"]`)).focus();
 });
 
-// قائمة العاملات (للمدير)
+// قائمة الأسماء («تعديل الأسماء»)
 async function loadWorkers() {
   const { rows } = await api('api/hours/workers');
   wkRows = rows;
@@ -746,7 +746,7 @@ function renderSheet() {
     const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
     return nameCell + `<td>${hm(r.minutes)}</td><td title="برّا الدوام الرسمي"${r.ot > 0 ? ' style="color:var(--acc);font-weight:500"' : ''}>${r.ot ? hm(r.ot) : r.ot === 0 ? '—' : ''}</td><td>${r.qty ?? ''}</td><td>${r._rate}</td>` + extra;
   };
-  // الملاحظات: لكل سطر (لكل عاملة)
+  // الملاحظات: لكل سطر (لكل اسم)
   const noteCell = r => canColor ? `<td class="l detc notec" data-id="${r.id}" title="اضغطي لتعديل الملاحظة" style="white-space:pre-line">${esc(r.note)}${r.note ? '' : '<small>+ ملاحظة</small>'}</td>`
     : `<td class="l" style="white-space:pre-line">${esc(r.note)}</td>`;
   const groupCells = (g, span) => {
@@ -800,7 +800,7 @@ function edSync() {
   $('edBag').hidden = ED.unit !== 'كيس';
   const keep = SP; SP = ED; $('edPrev').textContent = buildDetails() || '—'; SP = keep;
 }
-// الضغط على «الملاحظات» بالجدول: تعديل ملاحظة هاد السطر (هاي العاملة)
+// الضغط على «الملاحظات» بالجدول: تعديل ملاحظة هاد السطر (هاد الاسم)
 let ntAt = null;
 $('sheet').addEventListener('click', e => {
   const td = e.target.closest('td.notec'); if (!td) return;

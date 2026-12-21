@@ -80,7 +80,7 @@ td.t{white-space:nowrap;font-size:13px;color:var(--soft)}
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const AREA = { daily: 'التقرير اليومي', day: 'التقرير اليومي (اليوم)', hours: 'ساعات العمل', notes: 'ساعات العمل (ملاحظات)', workers: 'قائمة العاملات', ops: 'العمليات', prod: 'الإنتاج', users: 'المستخدمين', machine: 'الماكينات' };
+const AREA = { daily: 'التقرير اليومي', day: 'التقرير اليومي (اليوم)', hours: 'ساعات العمل', notes: 'ساعات العمل (ملاحظات)', workers: 'قائمة الأسماء', ops: 'العمليات', prod: 'الإنتاج', users: 'المستخدمين', machine: 'الماكينات' };
 const ACT = { add: 'إضافة', edit: 'تعديل', delete: 'حذف', submit: 'إرسال للاعتماد', approve: 'اعتماد', return: 'إرجاع للتعديل', move: 'نقل لقسم تاني' };
 const F = { work_date: 'التاريخ', date: 'التاريخ', op_date: 'التاريخ', section: 'القسم', shift: 'الشفت', line: 'اسم الخط', product: 'المنتج', job_no: 'رقم أمر العمل',
   work_order: 'رقم أمر العمل', operation: 'العملية / الماكينة', quantity: 'الكمية', qty: 'الكمية', start_time: 'البدء', end_time: 'الانتهاء', start: 'من', end: 'لحد',
