@@ -35,7 +35,14 @@ input,select{width:100%;border:2px solid var(--line);background:#fff;border-radi
 .btn:disabled{opacity:.6}
 .err{color:var(--red);min-height:1.5em;margin:8px 0}
 .ok{background:var(--okBg);color:var(--ok);border-radius:12px;padding:12px;margin-bottom:12px;font-weight:500}
-.locked{background:#fff3d6;color:#8a5a00;border-radius:12px;padding:12px}
+.dayh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding-top:10px;border-top:2px solid var(--line)}
+.tag{color:var(--ok);font-weight:600}
+.sbtn{min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font:inherit;cursor:pointer}
+.sbtn.post{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+.sbtn.del{color:#b42318}
+.acts1{display:flex;gap:8px;margin-top:6px}
+.editing{background:#fff3d6;color:#8a5a00;border-radius:10px;padding:10px;margin-bottom:12px;font-weight:500}
+.row1{border-top:1px solid var(--line);padding:10px 0 2px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -60,8 +67,9 @@ input,select{width:100%;border:2px solid var(--line);background:#fff;border-radi
       <div class="soft" id="sub"></div>
     </div>
     <div class="ok" id="okMsg" hidden></div>
-    <div class="locked" id="locked" hidden>تقرير اليوم مبعوث للاعتماد أو معتمد، فما بتقدر تضيف عليه. احكي مع المشرف.</div>
+    <div class="ok" id="postedMsg" hidden>رحّلت تسجيلات اليوم ✓ فما في إضافة عليه. إذا في إشي ناقص احكي مع المشرف.</div>
     <form id="f" class="card" novalidate autocomplete="off">
+      <div class="editing" id="editMsg" hidden></div>
       <div class="grid">
         <div><label for="job_no">رقم أمر العمل <b class="req">*</b></label><input type="text" id="job_no" dir="ltr" inputmode="numeric"></div>
         <div><label for="product">اسم المنتج <b class="req">*</b></label><input type="text" id="product"></div>
@@ -88,11 +96,14 @@ input,select{width:100%;border:2px solid var(--line);background:#fff;border-radi
       <div style="margin-bottom:12px"><label for="note">ملاحظات / NCMR</label><input type="text" id="note"></div>
       <div class="err" id="err"></div>
       <button class="btn" id="save">حفظ</button>
+      <button type="button" class="sbtn" id="cancelEdit" hidden style="margin-top:8px;width:100%">إلغاء التعديل</button>
     </form>
+    <div class="err" id="mErr" role="alert"></div>
+    <div class="card" id="mine" hidden></div>
   </div>
 </main>
 <script>
-// حساب «نموذج قسم بس»: نموذج واحد لقسمه (وبسراج لماكينته) بتاريخ اليوم. ما في عرض لأي سجل قديم.
+// حساب «نموذج قسم بس»: نموذج واحد لقسمه (وبسراج لماكينته) بتاريخ اليوم. وتحته تسجيلاته اليوم ومبارح.
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FIELDS = ['job_no', 'product', 'operation', 'quantity', 'workers', 'start_time', 'end_time', 'downtime_min', 'waste_operational', 'waste_external', 'shift', 'item_status', 'note'];
@@ -117,15 +128,71 @@ async function start() {
   try { j = await api('daily/machine'); }
   catch (err) { if (err.status === 403) location.href = './'; else if (err.status === 400) { $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; $('mach').textContent = err.message; $('f').hidden = true; } return; }
   $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; $('toHours').hidden = !j.hours; $('toReports').hidden = !j.reports;
-  const noMach = j.needs_machine && !j.machine;
+  J = j; const noMach = j.needs_machine && !j.machine;
   $('mach').textContent = j.needs_machine ? (j.machine || 'حسابك مش مربوط بماكينة. احكي مع المدير') : 'قسم ' + j.section;
   $('sub').textContent = `${j.name} · ${j.needs_machine ? j.section + ' · ' : ''}${dname(j.date)}`;
   $('opF').hidden = j.needs_machine || !!j.machines;
   $('pickF').hidden = !j.machines;
   if (j.machines) { $('mach').textContent = 'قسم ' + j.section; $('machPick').innerHTML = '<option value="">اختار الماكينة…</option>' + j.machines.map(m => `<option>${esc(m)}</option>`).join(''); }
-  const locked = j.status !== 'open';
-  $('locked').hidden = !locked; $('f').hidden = locked || noMach;
+  $('f').hidden = noMach;
+  loadMine();
 }
+// تسجيلاتي اليوم ومبارح: تعديل وحذف لحد ما يرحّل اليوم
+let J = null, M = null, editId = null;
+const isPosted = d => M && M.posted.includes(d);
+async function loadMine() {
+  try { M = await api('daily/machine/mine'); } catch { return; }
+  const day = d => (d === M.today ? 'اليوم' : 'مبارح');
+  // اليوم مرحّل: ما في إضافة عليه
+  const todayPosted = isPosted(M.today);
+  $('f').hidden = J.needs_machine && !J.machine || (todayPosted && !editId);
+  $('postedMsg').hidden = !todayPosted || !!editId;
+  $('mine').hidden = false;
+  $('mine').innerHTML = `<b>تسجيلاتي</b><div class="soft" style="font-size:14px">راجع اللي دخّلته، عدّل إذا في غلط، وبعدين اضغط «ترحيل». بعد الترحيل ما بتقدر تغيّر.</div>`
+    + [M.yesterday, M.today].map(d => {
+      const rows = M.rows.filter(r => r.work_date === d), p = isPosted(d);
+      return `<div class="dayh"><b>${day(d)} · ${dname(d)}</b>
+          ${p ? '<span class="tag">✓ مرحّل</span>' : rows.length ? `<button type="button" class="sbtn post" data-post="${d}">ترحيل ${day(d)}</button>` : ''}</div>`
+        + (rows.length ? rows.map(r => `<div class="row1">
+          <div><b>${esc(r.operation)}</b> · ${esc(r.product)}</div>
+          <div class="soft">أمر العمل <span dir="ltr">${esc(r.job_no)}</span> · الكمية ${esc(r.quantity)}${r.item_status ? ' ' + esc(r.item_status) : ''}
+            · <span dir="ltr">${esc(r.start_time || '')}–${esc(r.end_time || '')}</span>${r.note ? ' · ' + esc(r.note) : ''}</div>
+          ${p ? '' : `<div class="acts1"><button type="button" class="sbtn" data-edit="${r.id}">تعديل</button><button type="button" class="sbtn del" data-del="${r.id}">حذف</button></div>`}</div>`).join('')
+          : '<div class="soft" style="margin:6px 0">ما في تسجيلات.</div>');
+    }).join('');
+}
+function stopEdit() {
+  editId = null; $('editMsg').hidden = true; $('cancelEdit').hidden = true; $('save').textContent = 'حفظ';
+  for (const k of FIELDS) if (k !== 'shift') $(k).value = '';
+  if (!$('pickF').hidden) $('machPick').value = '';
+}
+$('cancelEdit').onclick = () => { stopEdit(); loadMine(); };
+$('mine').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('err').textContent = ''; $('mErr').textContent = ''; $('okMsg').hidden = true;
+  try {
+    if (b.dataset.edit) {
+      const r = M.rows.find(x => x.id === +b.dataset.edit); if (!r) return;
+      editId = r.id;
+      for (const k of FIELDS) if (k in r) $(k).value = r[k] ?? '';
+      if (!$('pickF').hidden) $('machPick').value = r.operation;
+      $('editMsg').textContent = `بتعدّل عملية ${r.work_date === M.today ? 'اليوم' : 'مبارح'}: ${r.operation} · أمر العمل ${r.job_no}`;
+      $('editMsg').hidden = false; $('cancelEdit').hidden = false; $('save').textContent = 'حفظ التعديل';
+      $('f').hidden = false; $('postedMsg').hidden = true; $('f').scrollIntoView({ behavior: 'smooth' });
+    } else if (b.dataset.del) {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'أكيد؟ حذف'; return; }
+      await api('daily/machine/mine/' + b.dataset.del, { method: 'DELETE' });
+      if (editId === +b.dataset.del) stopEdit();
+      loadMine();
+    } else if (b.dataset.post) {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'أكيد؟ بعدها ما بتقدر تغيّر'; return; }
+      await api('daily/machine/post', { method: 'POST', body: { date: b.dataset.post } });
+      if (editId && M.rows.find(x => x.id === editId)?.work_date === b.dataset.post) stopEdit();
+      $('okMsg').textContent = 'انرحّل ✓'; $('okMsg').hidden = false;
+      loadMine();
+    }
+  } catch (err) { $('mErr').textContent = err.message; loadMine(); }
+});
 for (const k of ['quantity', 'downtime_min', 'waste_operational', 'waste_external']) $(k).addEventListener('input', e => { e.target.value = e.target.value.replace(/[^\d]/g, ''); });
 // رقم أمر العمل معروف: اسم المنتج بيتعبّى لحاله
 $('job_no').addEventListener('change', async () => {
@@ -138,11 +205,16 @@ $('f').onsubmit = async e => {
   if (!$('pickF').hidden) { if (!$('machPick').value) { $('err').textContent = 'اختار الماكينة'; return; } body.operation = $('machPick').value; }
   $('save').disabled = true;
   try {
-    const r = await api('daily/machine', { method: 'POST', body });
-    $('okMsg').textContent = `انحفظ ✓ · ${r.operation} · رقم أمر العمل ${r.job_no} · الكمية ${r.quantity}`; $('okMsg').hidden = false;
-    for (const k of FIELDS) if (!['shift'].includes(k)) $(k).value = '';
-    window.scrollTo(0, 0);
-  } catch (err) { $('err').textContent = err.message; if (err.status === 409) start(); }
+    if (editId) {
+      await api('daily/machine/mine/' + editId, { method: 'PUT', body });
+      $('okMsg').textContent = 'انحفظ التعديل ✓'; $('okMsg').hidden = false; stopEdit();
+    } else {
+      const r = await api('daily/machine', { method: 'POST', body });
+      $('okMsg').textContent = `انحفظ ✓ · ${r.operation} · رقم أمر العمل ${r.job_no} · الكمية ${r.quantity}`; $('okMsg').hidden = false;
+      for (const k of FIELDS) if (!['shift'].includes(k)) $(k).value = '';
+    }
+    window.scrollTo(0, 0); loadMine();
+  } catch (err) { $('err').textContent = err.message; if (err.status === 409) { stopEdit(); start(); } }
   finally { $('save').disabled = false; }
 };
 start();
