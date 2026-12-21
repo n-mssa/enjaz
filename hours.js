@@ -9,6 +9,10 @@ const perms = require('./perms');
 
 const BREAKS = { lunch: 30, prayer: 20, evening: 10 }; // بالدقايق، نفس اللي بالواجهة
 const DAYS = ['الاحد', 'الاثنين', 'الثلاثاء', 'الاربعاء', 'الخميس', 'الجمعة', 'السبت'];
+// الدوام الرسمي (لحساب الساعات الإضافية). المفتاح = رقم اليوم (0 الأحد … 6 السبت)، null = عطلة.
+// كل اسم بياخد هاد إلا إذا المدير غيّر دوامه من «تعديل الأسماء».
+const DEFAULT_SCHEDULE = { 0: ['08:00', '17:00'], 1: ['08:00', '17:00'], 2: ['08:00', '17:00'], 3: ['08:00', '17:00'], 4: ['08:00', '17:00'],
+  5: null, 6: ['08:30', '14:00'] };
 const SEED_NAMES = ['رؤى', 'فاطمة', 'دلال', 'رشا', 'رحمة', 'نجاح', 'مريم علي', 'رغد علي', 'فرح السيد',
   'اسماء السوفاني', 'صفا عاطف', 'فرح عوني', 'دانية', 'ملاك', 'الاء الميمي', 'انعام ابراهيم'];
 
@@ -55,6 +59,11 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     active     TINYINT(1)   NOT NULL DEFAULT 1,
     created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  {
+    const [[{ c }]] = await pool.query(`SELECT COUNT(*) c FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='hours_workers' AND COLUMN_NAME='schedule'`);
+    if (c === 0) await pool.query('ALTER TABLE hours_workers ADD COLUMN schedule VARCHAR(400) NULL'); // فاضي = الدوام الافتراضي
+  }
   const [[{ w }]] = await pool.query('SELECT COUNT(*) w FROM hours_workers');
   if (w === 0) {
     for (const nm of SEED_NAMES) await pool.query('INSERT IGNORE INTO hours_workers (name) VALUES (?)', [nm]);
@@ -153,6 +162,28 @@ const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m && +m[1] 
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T00:00:00Z'));
 const s = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
+// دوام محفوظ (JSON) → دوام كامل للسبع أيام، وإذا فيه إشي غلط بيرجع الافتراضي
+function parseSchedule(txt) {
+  try {
+    const o = JSON.parse(txt);
+    const out = {};
+    for (let d = 0; d < 7; d++) {
+      const v = o[d];
+      out[d] = Array.isArray(v) && toMin(v[0]) !== null && toMin(v[1]) !== null && toMin(v[1]) > toMin(v[0]) ? [v[0], v[1]] : null;
+    }
+    return out;
+  } catch { return null; }
+}
+// دقايق الشغل برّا الدوام = إضافي. السطر بدون وقت (من الشيت القديم) = ما بنعرف
+function overtimeOf(r, sched) {
+  const a = r.start ? toMin(r.start) : null, z = r.end ? toMin(r.end) : null;
+  if (a === null || z === null) return null;
+  const win = sched[new Date(r.date + 'T00:00:00Z').getUTCDay()];
+  let out = z - a;
+  if (win) { const ws = toMin(win[0]), we = toMin(win[1]); out -= Math.max(0, Math.min(z, we) - Math.max(a, ws)); }
+  return Math.min(out, r.minutes);
+}
+
 const MAX_PEOPLE = 10;
 // الأسماء: من قائمة العاملات بس. أكثر من شخص بينحفظوا «نور+صفا» (نفس شكل الشيت، والتحليل بيقسمها)
 function pickNames(b, workers) {
@@ -214,7 +245,9 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   // كل السجلات، لتبويب «عرض» (نفس شكل الشيت)
   g('get', '/all', async (req, res) => {
     const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date DESC, id');
-    res.json({ rows: rows.map(shape) });
+    const scheds = await schedules();
+    // ot = دقايق إضافي (برّا الدوام). مجموعة «نور+صفا»: حسب دوام أول اسم
+    res.json({ rows: rows.map(shape).map(r => ({ ...r, ot: overtimeOf(r, scheds.get(r.name.split('+')[0].trim()) || DEFAULT_SCHEDULE) })) });
   });
 
   g('get', '/day', async (req, res) => {
@@ -236,17 +269,20 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
       daily: perms.has(req.user, 'daily_view', 'daily_edit', 'daily_approve') });
   });
 
+  const schedules = async () => new Map((await pool.query('SELECT name, schedule FROM hours_workers WHERE schedule IS NOT NULL'))[0]
+    .map(x => [x.name, parseSchedule(x.schedule)]).filter(x => x[1]));
   const activeWorkers = async () => (await pool.query('SELECT name FROM hours_workers WHERE active=1'))[0]
     .map(x => x.name).sort((a, b) => a.localeCompare(b, 'ar'));
 
   // قائمة العاملات: المدير بيشوف القائمة وبيخفي. الإضافة للمدير وللي بتسجّل الساعات (اسم ناقص من القائمة)
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'));
   app.get('/api/hours/workers', auth, adminOnly, wrap(async (req, res) => {
-    const [rows] = await pool.query(`SELECT w.id, w.name, w.active,
+    const [rows] = await pool.query(`SELECT w.id, w.name, w.active, w.schedule,
       (SELECT COUNT(*) FROM work_hours h WHERE h.name=w.name OR h.name LIKE CONCAT(w.name,'+%') OR h.name LIKE CONCAT('%+',w.name)
         OR h.name LIKE CONCAT('%+',w.name,'+%')) used
       FROM hours_workers w`);
-    res.json({ rows: rows.map(r => ({ ...r, active: !!r.active, used: +r.used })).sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'ar')) });
+    res.json({ default_schedule: DEFAULT_SCHEDULE, rows: rows.map(r => ({ ...r, active: !!r.active, used: +r.used,
+      custom: !!(r.schedule && parseSchedule(r.schedule)), schedule: (r.schedule && parseSchedule(r.schedule)) || DEFAULT_SCHEDULE })).sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'ar')) });
   }));
   const adminOrEditor = (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'ما عندك صلاحية تضيفي اسم'));
   app.post('/api/hours/workers', auth, adminOrEditor, wrap(async (req, res) => {
@@ -261,8 +297,21 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     res.status(201).json({ ok: true });
   }));
   app.put('/api/hours/workers/:id', auth, adminOnly, wrap(async (req, res) => {
-    const [[old]] = await pool.query('SELECT id, name, active FROM hours_workers WHERE id=?', [+req.params.id]);
+    const [[old]] = await pool.query('SELECT id, name, active, schedule FROM hours_workers WHERE id=?', [+req.params.id]);
     if (!old) return fail(res, 404, 'الاسم مش موجود');
+    // الدوام: سبع أيام [من، لحد] أو null للعطلة. reset = يرجع للافتراضي
+    if (req.body?.schedule !== undefined || req.body?.reset) {
+      let txt = null;
+      if (!req.body.reset) {
+        const sc = parseSchedule(JSON.stringify(req.body.schedule || {}));
+        if (!sc) return fail(res, 400, 'الدوام مش صحيح');
+        for (let d = 0; d < 7; d++) { const v = req.body.schedule[d]; if (v && !sc[d]) return fail(res, 400, 'وقت النهاية لازم يكون بعد البداية'); }
+        txt = JSON.stringify(sc) === JSON.stringify(DEFAULT_SCHEDULE) ? null : JSON.stringify(sc);
+      }
+      await pool.query('UPDATE hours_workers SET schedule=? WHERE id=?', [txt, old.id]);
+      await audit.log(req, 'workers', 'edit', old.id, { schedule: old.schedule || 'الافتراضي' }, { schedule: txt || 'الافتراضي' }, `الدوام · ${old.name}`);
+      return res.json({ ok: true });
+    }
     const active = req.body?.active ? 1 : 0;
     await pool.query('UPDATE hours_workers SET active=? WHERE id=?', [active, old.id]);
     await audit.log(req, 'workers', 'edit', old.id, { active: !!old.active }, { active: !!active }, `قائمة العاملات · ${old.name}`);
