@@ -206,7 +206,7 @@ const auth = wrap(async (req, res, next) => {
   // حساب «ماكينة» (مشغّل بسراج): بس نموذج ماكينته
   // (ولو المدير علّم «ساعات العمل»، كمان صفحة ساعات العمل — الطريقة الصينية)
   const path = req.originalUrl.split('?')[0];
-  if (u.role === 'machine' && !/^\/api\/(daily\/machines?|orders\/[^/]+|me|me\/password)$/.test(path)
+  if (u.role === 'machine' && !/^\/api\/(daily\/machines?|daily\/machine\/(mine(\/\d+)?|post)|orders\/[^/]+|me|me\/password)$/.test(path)
     && !(perms.has(u, 'hours_edit') && /^\/api\/hours(\/|$)/.test(path))
     // «يشوف تقارير قسمه»: قراءة بس لتقرير قسمه (الأقسام محصورة بقسمه من daily.js)
     && !(perms.has(u, 'daily_view') && req.method === 'GET' && /^\/api\/daily\/(me|sections|day|calendar|pending|summary|suggest|export\.xlsx)$/.test(path)))

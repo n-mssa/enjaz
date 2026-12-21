@@ -133,6 +133,13 @@ async function init(pool) {
     sort_order INT NOT NULL DEFAULT 0,
     UNIQUE KEY uq_sec_name (section_id, name)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  // «ترحيل»: حساب النموذج بيراجع تسجيلاته وبيرحّل اليوم، وبعدها ما بيقدر يغيّر فيه (المشرف والمدير بيقدروا)
+  await pool.query(`CREATE TABLE IF NOT EXISTS daily_posts (
+    user_id INT NOT NULL,
+    work_date DATE NOT NULL,
+    posted_at DATETIME NOT NULL,
+    PRIMARY KEY (user_id, work_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   for (const [secName, list] of Object.entries(SECTION_MACHINES)) {
     const [[sec]] = await pool.query('SELECT id FROM daily_sections WHERE name=?', [secName]);
     if (!sec) continue;
@@ -304,10 +311,56 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
       machines: any ? sec.list : null, date, status: d?.status || 'open',
       hours: perms.has(req.user, 'hours_edit'), reports: perms.has(req.user, 'daily_view') });
   }));
+  // «تسجيلاتي»: اللي كتبه هالحساب اليوم ومبارح، بيقدر يعدّله أو يحذفه لحد ما يرحّل اليوم
+  const formDays = () => { const t = ammanDate(); return [t, new Date(Date.parse(t + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10)]; };
+  const postedDays = async uid => (await pool.query(`SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d FROM daily_posts WHERE user_id=? AND work_date>=?`,
+    [uid, formDays()[1]]))[0].map(x => x.d);
+  const assertNotPosted = async (uid, date) => {
+    if ((await postedDays(uid)).includes(date)) bad(409, 'هاد اليوم مرحّل، فما بتقدر تغيّر فيه. احكي مع المشرف');
+  };
+  app.get('/api/daily/machine/mine', auth, onlyForm, w(async (req, res) => {
+    const [today, y] = formDays();
+    const rows = await loadRows('o.created_by=? AND o.work_date>=?', [req.user.id, y]);
+    res.json({ today, yesterday: y, posted: await postedDays(req.user.id),
+      rows: rows.reverse().map(r => ({ id: r.id, work_date: r.work_date, ...Object.fromEntries(MINE_COLS.map(k => [k, r[k]])) })) });
+  }));
+  const MINE_COLS = ['operation', 'job_no', 'product', 'quantity', 'workers', 'start_time', 'end_time', 'downtime_min', 'waste_operational', 'waste_external', 'shift', 'item_status', 'note'];
+  const myEntry = async (req) => {
+    const [[row]] = await pool.query(`SELECT id, DATE_FORMAT(work_date,'%Y-%m-%d') work_date, section_id, operation FROM daily_entries WHERE id=? AND created_by=?`,
+      [+req.params.id || 0, req.user.id]);
+    if (!row || !formDays().includes(row.work_date)) bad(404, 'العملية مش موجودة');
+    await assertNotPosted(req.user.id, row.work_date);
+    return row;
+  };
+  app.put('/api/daily/machine/mine/:id', auth, onlyForm, w(async (req, res) => {
+    const row = await myEntry(req), sec = await formSection(req.user);
+    // الماكينة ما بتتغيّر إلا لحساب «كل الماكينات»
+    let op = row.operation;
+    if (!sec.machines) op = String(req.body?.operation ?? op);
+    else if (req.user.machine === '*') { op = String(req.body?.operation || ''); if (!sec.list.includes(op)) bad(400, 'اختار الماكينة'); }
+    const e = parseEntry({ ...(req.body || {}), operation: op }), old = (await loadRows('o.id=?', [row.id]))[0];
+    await pool.query('UPDATE daily_entries SET ?, updated_by=?, updated_at=NOW() WHERE id=?', [e, req.user.id, row.id]);
+    const out = (await loadRows('o.id=?', [row.id]))[0];
+    await audit.log(req, 'daily', 'edit', row.id, entrySnap(old), entrySnap(out), entryLabel(out));
+    res.json({ ok: true });
+  }));
+  app.delete('/api/daily/machine/mine/:id', auth, onlyForm, w(async (req, res) => {
+    const row = await myEntry(req), old = (await loadRows('o.id=?', [row.id]))[0];
+    await audit.log(req, 'daily', 'delete', row.id, entrySnap(old), null, entryLabel(old));
+    await pool.query('DELETE FROM daily_entries WHERE id=?', [row.id]);
+    res.json({ ok: true });
+  }));
+  app.post('/api/daily/machine/post', auth, onlyForm, w(async (req, res) => {
+    const date = String(req.body?.date || '');
+    if (!formDays().includes(date)) bad(400, 'التاريخ مش صحيح');
+    await pool.query('INSERT IGNORE INTO daily_posts (user_id, work_date, posted_at) VALUES (?,?,NOW())', [req.user.id, date]);
+    await audit.log(req, 'daily', 'post', null, null, { work_date: date }, `ترحيل ${date} · ${req.user.full_name}`);
+    res.json({ ok: true });
+  }));
   app.post('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
     const date = ammanDate(), sec = await formSection(req.user);
     if (sec.machines && !req.user.machine) bad(400, 'حسابك مش مربوط بماكينة. احكي مع المدير');
-    await assertOpen(date, sec.id);
+    await assertNotPosted(req.user.id, date);
     // ماكينة وحدة: دايماً ماكينته. «كل الماكينات»: لازم يختار وحدة من ماكينات القسم
     let op = req.user.machine;
     if (sec.machines && op === '*') { op = String(req.body?.operation || ''); if (!sec.list.includes(op)) bad(400, 'اختار الماكينة'); }
@@ -388,28 +441,9 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   const dayRow = async (date, sec) => (await pool.query(DAY_SQL + ' WHERE d.work_date=? AND d.section_id=?', [date, sec]))[0][0]
     ?? { work_date: date, section_id: sec, status: 'open', present: null, absent: null, note: null, return_note: null };
   const ensureDay = (date, sec) => pool.query('INSERT IGNORE INTO daily_days (work_date, section_id) VALUES (?,?)', [date, sec]);
-  const assertOpen = async (date, sec) => {
-    const s = (await dayRow(date, sec)).status;
-    if (s === 'submitted') bad(409, 'هاد اليوم مبعوث للاعتماد وما بيتعدّل. اطلب يرجّعوه للتعديل');
-    if (s === 'approved') bad(409, 'هاد اليوم معتمد وما بيتعدّل. اطلب من المعتمد يرجّعه للتعديل');
-  };
+  // ما في قفل: أي يوم بيتعدّل دايماً لمين معه «إدخال» (طلب الإدارة: بدون اعتماد وبدون قفل)
+  const assertOpen = async () => {};
   // يوم زيادة سماح: السيرفر ممكن يكون على توقيت غير توقيت عمّان
-  // اعتماد تلقائي: كل يوم خلص (قبل اليوم بتوقيت عمّان) بيصير معتمد لحاله، فما في داعي لزر «إرسال للاعتماد».
-  // اليوم اللي المعتمد رجّعه للتعديل (إله سبب إرجاع) ما بينعتمد لحاله: بينبعت ويعتمد باليد زي قبل.
-  let lastAuto = 0;
-  const autoApprove = async (force = false) => {
-    if (!force && Date.now() - lastAuto < 5 * 60 * 1000) return;
-    lastAuto = Date.now();
-    const today = ammanDate();
-    await pool.query(`INSERT IGNORE INTO daily_days (work_date, section_id)
-      SELECT DISTINCT work_date, section_id FROM daily_entries WHERE work_date < ?`, [today]);
-    const [x] = await pool.query(`UPDATE daily_days SET status='approved', approved_at=NOW(), approved_by=NULL
-      WHERE work_date < ? AND (status='submitted' OR (status='open' AND return_note IS NULL))
-        AND EXISTS (SELECT 1 FROM daily_entries e WHERE e.work_date=daily_days.work_date AND e.section_id=daily_days.section_id)`, [today]);
-    if (x.affectedRows) console.log(`✓ اعتماد تلقائي: ${x.affectedRows} يوم`);
-  };
-  autoApprove(true).catch(e => console.error('اعتماد تلقائي:', e.message));
-  app.use('/api/daily', (req, res, next) => { autoApprove().then(() => next(), next); });
 
   const parseDate = d => { if (!isDate(d) || Date.parse(d + 'T00:00:00Z') > Date.parse(localDate() + 'T00:00:00Z') + 864e5) bad(400, 'التاريخ مش صحيح'); return d; };
 
@@ -425,11 +459,8 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     return {
       date, section_id: sec, day, rows, totals: totalsOf(rows),
       can: {
-        edit: perms.has(u, 'daily_edit') && day.status === 'open',
-        // الإرسال بس لليوم اللي رجع للتعديل. باقي الأيام بتنعتمد لحالها آخر اليوم
-        submit: perms.has(u, 'daily_edit') && day.status === 'open' && !!day.return_note && rows.length > 0,
-        approve: perms.has(u, 'daily_approve') && day.status === 'submitted',
-        reopen: perms.has(u, 'daily_approve') && day.status !== 'open',
+        edit: perms.has(u, 'daily_edit'),
+        submit: false, approve: false, reopen: false,
       },
     };
   };
@@ -457,14 +488,8 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   });
 
   // أيام بانتظار الاعتماد، وأيام رجعت للتعديل
-  r('get', '/pending', VIEW, async (req, res) => {
-    const [rows] = await pool.query(`SELECT DATE_FORMAT(d.work_date,'%Y-%m-%d') work_date, d.section_id, s.name section_name, d.status, d.return_note,
-        (SELECT COUNT(*) FROM daily_entries o WHERE o.work_date=d.work_date AND o.section_id=d.section_id) operations
-      FROM daily_days d JOIN daily_sections s ON s.id=d.section_id
-      WHERE (d.status='submitted' OR (d.status='open' AND d.return_note IS NOT NULL)) AND d.section_id IN (?)
-      ORDER BY d.work_date DESC LIMIT 30`, [inList(await userSectionIds(req.user))]);
-    res.json({ submitted: rows.filter(x => x.status === 'submitted'), returned: rows.filter(x => x.status === 'open') });
-  });
+  // ما في اعتماد ولا إرجاع هلأ، فما في أيام معلّقة
+  r('get', '/pending', VIEW, async (req, res) => res.json({ submitted: [], returned: [] }));
 
   // اقتراحات من اللي انكتب قبل
   r('get', '/suggest', VIEW, async (req, res) => {

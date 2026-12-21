@@ -326,17 +326,10 @@ $('pending').onclick = e => {
 function renderDay() {
   const { day, can: c, rows, totals: t } = D;
   $('status').innerHTML = `<div class="status"><div>
-      <div><span style="color:var(--soft);font-size:14px">${esc(secName())} · ${dname(date)} · </span><span class="badge ${day.status}">${STATUS[day.status]}</span></div>
-      ${day.status !== 'open' && day.submitted_by_name ? `<small style="color:var(--soft)">بعته ${esc(day.submitted_by_name)}</small>` : ''}
-      ${day.status === 'approved' ? `<small style="color:var(--ok)"> · ${day.approved_by_name ? 'اعتمده ' + esc(day.approved_by_name) : 'انعتمد تلقائياً'}</small>` : ''}
-      ${day.status === 'open' && !day.return_note ? `<small style="color:var(--soft)"> · بينعتمد لحاله بعد نص الليل</small>` : ''}</div>
+      <div><span style="color:var(--soft);font-size:14px">${esc(secName())} · ${dname(date)}</span></div></div>
     <div class="att"><div><label for="aP">الحضور</label><input type="text" id="aP" inputmode="numeric" value="${day.present ?? ''}" ${c.edit ? '' : 'disabled'}></div>
       <div><label for="aA">الغياب</label><input type="text" id="aA" inputmode="numeric" value="${day.absent ?? ''}" ${c.edit ? '' : 'disabled'}></div>
       ${c.edit ? '<button type="button" class="btn ghost sm" id="aSave" style="min-height:44px">حفظ الحضور</button>' : ''}</div></div>
-    ${day.status === 'open' && day.return_note ? `<div class="alert" style="margin:12px 0 0" role="alert"><b>رجع للتعديل:</b> ${esc(day.return_note)}</div>` : ''}
-    ${c.submit || c.approve || c.reopen ? `<div class="acts">${c.submit ? '<button type="button" class="btn" data-act="submit">إرسال للاعتماد</button>' : ''}
-      ${c.approve ? '<button type="button" class="btn ok" data-act="approve">✓ اعتماد اليوم</button>' : ''}
-      ${c.reopen ? '<button type="button" class="btn ghost" data-act="return">إرجاع للتعديل</button>' : ''}</div>` : ''}
     ${me.role === 'admin' && rows.length && sections.length > 1 ? `<div class="acts" style="align-items:center"><span style="font-size:14px;color:var(--soft)">هاد اليوم بالقسم الغلط؟ انقله لـ</span>
       <select id="mvTo" style="width:auto">${sections.filter(s => s.id !== sec).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
       <button type="button" class="btn ghost sm" id="mvGo" style="min-height:44px">نقل اليوم</button></div>` : ''}`;
