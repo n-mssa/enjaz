@@ -58,6 +58,13 @@ td small{display:block;color:var(--soft);font-size:13px}
 .x:hover{color:var(--red)}
 .gf{display:flex;gap:14px;flex-wrap:wrap;padding:8px 14px;font-weight:500;font-size:15px}
 .gn{padding:0 14px 12px}
+.who{display:none;margin:4px 0 10px;font-size:18px;font-weight:500;color:var(--acc)}
+.split .who{display:block}
+.pblk{border-top:2px dashed var(--line);margin-top:18px;padding-top:14px}
+.pblk .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pblk .tick{margin-bottom:8px}
+.follow{font-size:13px;color:var(--soft);margin:-4px 0 10px}
+.rn{width:100%;border:1px dashed var(--line);border-radius:8px;padding:4px 8px;font:inherit;font-size:14px;margin-top:4px;background:#fafbfb}
 .gn small{color:var(--soft);font-size:13px}
 .empty{color:var(--soft);text-align:center;padding:20px}
 .wide main,.wide .top{max-width:1400px}
@@ -173,6 +180,8 @@ td.detc small{color:var(--acc);display:block}
         <div class="f"><div class="lrow"><label class="l" id="cntL">عدد الافراد</label><button type="button" id="wkOpen" hidden>العاملات</button></div>
           <div class="step" role="group" aria-labelledby="cntL"><button type="button" id="cntDn" aria-label="أقل">−</button><output id="cnt" aria-live="polite">1</output><button type="button" id="cntUp" aria-label="أكثر">+</button></div></div>
         <div class="f"><label class="l" id="peopleL">الاسم</label><div class="people" id="people" role="group" aria-labelledby="peopleL"></div></div>
+        <div id="slots">
+        <div class="who" id="who1"></div>
         <div class="row f">
           <div><label class="l" for="from">من الساعة</label><input type="time" id="from" required></div>
           <div><label class="l" for="to">لحد الساعة</label><input type="time" id="to" required></div>
@@ -182,7 +191,9 @@ td.detc small{color:var(--acc);display:block}
         <label class="tick"><input type="checkbox" id="evening"><span>استراحة الساعة 6</span><small>10 دقايق</small></label>
         <div class="net"><span>عدد ساعات العمل</span><strong id="net">—</strong></div>
         <div class="f"><label class="l" for="qty">الكمية المنتجة</label><input type="number" id="qty" inputmode="numeric" min="0" step="any"></div>
-        <div class="f"><label class="l" for="note">ملاحظات <small class="det">(اختياري، بتنضاف لملاحظات أمر العمل لهاد اليوم)</small></label><textarea id="note" rows="2" maxlength="500"></textarea></div>
+        <div class="f"><label class="l" for="note">ملاحظات <small class="det">(اختياري)</small></label><textarea id="note" rows="2" maxlength="500"></textarea></div>
+        <div id="extra"></div>
+        </div>
         <button class="save" id="save">حفظ</button>
         <div class="msg" id="msg" role="status"></div>
       </div>
@@ -325,7 +336,7 @@ function calc() {
   if (z <= a) return -1;
   return z - a - ['lunch', 'prayer', 'evening'].reduce((s, k) => s + ($(k).checked ? BREAKS[k] : 0), 0);
 }
-function showNet() { const n = calc(); $('net').textContent = n === null ? '—' : n <= 0 ? '؟' : hm(n); }
+function showNet() { const n = calc(); $('net').textContent = n === null ? '—' : n <= 0 ? '؟' : hm(n); if (typeof refreshFollow === 'function') refreshFollow(); }
 function say(t, bad) { $('msg').textContent = t; $('msg').className = 'msg ' + (bad ? 'bad' : 'good'); }
 function showLogin() { $('app').hidden = true; $('dl').hidden = true; $('out').hidden = true; $('login').hidden = false; $('lu').focus(); }
 
@@ -374,12 +385,64 @@ function drawPeople() {
     <select data-i="${i}" aria-label="الفرد ${i + 1}" required><option value="">اختاري الاسم…</option>
     ${[...new Set([...NAMES, ...(v && !NAMES.includes(v) ? [v] : [])])].map(n => `<option value="${esc(n)}"${n === v ? ' selected' : ''}${n !== v && taken.has(n) ? ' disabled' : ''}>${esc(n)}</option>`).join('')}
     <option value="__new__">+ اسم جديد…</option></select></div>`).join('');
+  drawExtras();
 }
 function setCount(n) {
   n = Math.max(1, Math.min(MAXP, n));
   picked = Array.from({ length: n }, (_, i) => picked[i] || '');
+  extras = Array.from({ length: n - 1 }, (_, i) => extras[i] || { touched: new Set(), v: {} });
   drawPeople();
 }
+
+// أكثر من فرد: كل وحدة إلها وقتها واستراحاتها وكميتها وملاحظتها (سطر لحالها).
+// الوقت والاستراحات بتمشي ورا اللي قبلها لحالها، لحد ما تغيّريها لهاي الوحدة.
+const FOLLOW = ['from', 'to', 'lunch', 'prayer', 'evening'];
+let extras = [];
+const firstVals = () => ({ from: $('from').value, to: $('to').value, lunch: $('lunch').checked, prayer: $('prayer').checked, evening: $('evening').checked,
+  qty: $('qty').value, note: $('note').value });
+function vals(i) {
+  if (i === 0) return firstVals();
+  const prev = vals(i - 1), x = extras[i - 1], out = { qty: x.v.qty ?? '', note: x.v.note ?? '' };
+  for (const k of FOLLOW) out[k] = x.touched.has(k) ? x.v[k] : prev[k];
+  return out;
+}
+const netOf = v => { const a = toMin(v.from), z = toMin(v.to); if (a === null || z === null) return null; if (z <= a) return -1;
+  return z - a - ['lunch', 'prayer', 'evening'].reduce((s, k) => s + (v[k] ? BREAKS[k] : 0), 0); };
+const netTxt = n => (n === null ? '—' : n <= 0 ? '؟' : hm(n));
+const whoTxt = i => `الفرد ${i + 1}${picked[i] ? ': ' + picked[i] : ''}`;
+function drawExtras() {
+  const split = picked.length > 1;
+  $('slots').classList.toggle('split', split);
+  $('who1').textContent = whoTxt(0);
+  $('extra').innerHTML = !split ? '' : extras.map((x, j) => {
+    const i = j + 1, v = vals(i);
+    const tick = (k, t, m) => `<label class="tick"><input type="checkbox" data-k="${k}"${v[k] ? ' checked' : ''}><span>${t}</span><small>${m}</small></label>`;
+    return `<div class="pblk" data-j="${j}"><div class="who" style="display:block">${esc(whoTxt(i))}</div>
+      <div class="follow">${x.touched.size ? '' : 'نفس وقت اللي قبلها، وبتقدري تغيّريه'}</div>
+      <div class="row f"><div><label class="l">من الساعة</label><input type="time" data-k="from" value="${esc(v.from)}" required></div>
+        <div><label class="l">لحد الساعة</label><input type="time" data-k="to" value="${esc(v.to)}" required></div></div>
+      ${tick('lunch', 'استراحة الغدا', '30 دقيقة')}${tick('prayer', 'الصلاة', '20 دقيقة')}${tick('evening', 'استراحة الساعة 6', '10 دقايق')}
+      <div class="net"><span>عدد ساعات العمل</span><strong data-net>${netTxt(netOf(v))}</strong></div>
+      <div class="f"><label class="l">الكمية المنتجة</label><input type="number" data-k="qty" inputmode="numeric" min="0" step="any" value="${esc(v.qty)}"></div>
+      <div class="f"><label class="l">ملاحظات <small class="det">(اختياري)</small></label><textarea data-k="note" rows="2" maxlength="500">${esc(v.note)}</textarea></div></div>`;
+  }).join('');
+}
+// تحديث الخانات اللي لسا ماشية ورا اللي قبلها (بدون ما نعيد رسم، عشان ما يضيع المؤشر)
+function refreshFollow() {
+  for (const blk of $('extra').querySelectorAll('.pblk')) {
+    const j = +blk.dataset.j, x = extras[j], v = vals(j + 1);
+    for (const k of FOLLOW) if (!x.touched.has(k)) { const el = blk.querySelector(`[data-k="${k}"]`); if (el.type === 'checkbox') el.checked = v[k]; else el.value = v[k]; }
+    blk.querySelector('[data-net]').textContent = netTxt(netOf(v));
+    blk.querySelector('.follow').textContent = x.touched.size ? '' : 'نفس وقت اللي قبلها، وبتقدري تغيّريه';
+  }
+}
+$('extra').addEventListener('input', e => {
+  const el = e.target.closest('[data-k]'), blk = e.target.closest('.pblk'); if (!el || !blk) return;
+  const x = extras[+blk.dataset.j], k = el.dataset.k;
+  x.v[k] = el.type === 'checkbox' ? el.checked : el.value;
+  if (FOLLOW.includes(k)) x.touched.add(k);
+  refreshFollow();
+});
 async function addName(i) {
   const raw = prompt('اسم العاملة الجديدة (اسم وحدة):');
   const name = (raw || '').replace(/\s+/g, ' ').trim();
@@ -441,7 +504,7 @@ $('wo').addEventListener('change', async () => {
 
 async function load() {
   const d = $('date').value;
-  const { rows, notes } = await api('api/hours/day?date=' + d);
+  const { rows } = await api('api/hours/day?date=' + d);
   const groups = [];
   for (const r of rows) {
     let g = groups.find(x => x.wo === r.work_order);
@@ -456,12 +519,12 @@ async function load() {
       <table><thead><tr><th>الاسم</th><th class="num">ساعات</th><th class="num">الكمية</th><th></th></tr></thead><tbody>
       ${g.rows.map(r => {
         const br = [r.lunch && 'غدا', r.prayer && 'صلاة', r.evening && 'استراحة 6'].filter(Boolean).join('، ');
-        return `<tr><td>${esc(r.name)}<small>${r.start ? r.start + ' – ' + r.end + (br ? ' · ناقص ' + br : '') : 'من الشيت القديم'}</small></td>
+        return `<tr><td>${esc(r.name)}<small>${r.start ? r.start + ' – ' + r.end + (br ? ' · ناقص ' + br : '') : 'من الشيت القديم'}</small>
+          <input class="rn" data-id="${r.id}" value="${esc(r.note)}" placeholder="+ ملاحظة" maxlength="500" aria-label="ملاحظة ${esc(r.name)}"></td>
           <td class="num"><b>${hm(r.minutes)}</b></td><td class="num">${r.qty ?? ''}</td>
           <td><button type="button" class="x" data-id="${r.id}" data-name="${esc(r.name)}" aria-label="حذف">×</button></td></tr>`;
       }).join('')}</tbody></table>
       <div class="gf"><span>عدد العمال: ${g.rows.reduce((s, r) => s + r.name.split('+').filter(x => x.trim()).length, 0)}</span><span>مجموع الانتاج: ${qty}</span></div>
-      <div class="gn"><textarea data-wo="${esc(g.wo)}" placeholder="الملاحظات">${esc(notes[g.wo])}</textarea><small></small></div>
     </div>`;
   }).join('') : '<div class="empty">لسا ما في ولا اسم مسجّل بهاد اليوم</div>';
 }
@@ -471,14 +534,11 @@ $('list').addEventListener('click', async e => {
   if (!confirm('بدك تحذف ' + b.dataset.name + '؟')) return;
   try { await api('api/hours/' + b.dataset.id, { method: 'DELETE' }); load(); } catch (err) { say(err.message, true); }
 });
-// الملاحظات بتنحفظ لحالها لما تطلع من الخانة
+// ملاحظة السطر بتنحفظ لحالها لما تطلع من الخانة
 $('list').addEventListener('change', async e => {
-  const t = e.target.closest('textarea'); if (!t) return;
-  const hint = t.nextElementSibling;
-  try {
-    await api('api/hours/notes', { method: 'PUT', body: JSON.stringify({ date: $('date').value, work_order: t.dataset.wo, notes: t.value }) });
-    hint.textContent = '✓ انحفظت الملاحظات';
-  } catch (err) { hint.textContent = err.message; }
+  const t = e.target.closest('input.rn'); if (!t) return;
+  try { await api(`api/hours/${t.dataset.id}/note`, { method: 'PUT', body: JSON.stringify({ note: t.value }) }); say('✓ انحفظت الملاحظة'); }
+  catch (err) { say(err.message, true); }
 });
 
 $('form').onsubmit = async e => {
@@ -487,19 +547,26 @@ $('form').onsubmit = async e => {
   if (picked.some(x => !x)) { $('people').querySelector('select:invalid, select')?.focus(); return say(picked.length > 1 ? 'اختاري اسم لكل فرد' : 'اختاري الاسم', true); }
   if (n === -1) return say('وقت النهاية لازم يكون بعد وقت البداية', true);
   if (n !== null && n <= 0) return say('الاستراحات أكثر من وقت الشغل', true);
+  const people = picked.map((name, i) => { const v = vals(i); return { name, start: v.from, end: v.to, lunch: v.lunch, prayer: v.prayer, evening: v.evening, qty: v.qty, note: v.note, net: netOf(v) }; });
+  for (const p of people.slice(1)) {
+    if (p.net === null) return say(`${p.name}: اكتبي من الساعة ولحد الساعة`, true);
+    if (p.net === -1) return say(`${p.name}: وقت النهاية لازم يكون بعد وقت البداية`, true);
+    if (p.net <= 0) return say(`${p.name}: الاستراحات أكثر من وقت الشغل`, true);
+  }
   const body = {
     date: $('date').value, work_order: $('wo').value, customer: $('cust').value, product: $('prod').value,
-    names: picked, start: $('from').value, end: $('to').value,
+    names: [picked[0]], start: $('from').value, end: $('to').value,
     lunch: $('lunch').checked, prayer: $('prayer').checked, evening: $('evening').checked, qty: $('qty').value, note: $('note').value,
+    ...(people.length > 1 ? { people: people.map(({ net, ...p }) => p) } : {}),
     ...Object.fromEntries(SPEC.map(k => [k, SP[k] || ''])), details: $('det').value,
   };
   $('save').disabled = true;
   try {
-    const { row } = await api('api/hours', { method: 'POST', body: JSON.stringify(body) });
+    const { row, rows } = await api('api/hours', { method: 'POST', body: JSON.stringify(body) });
     localStorage.setItem(KEEP, JSON.stringify({ wo: body.work_order, cust: body.customer, prod: body.product,
       from: body.start, to: body.end, lunch: body.lunch, prayer: body.prayer, evening: body.evening, spec: SP, det: body.details }));
-    say(`✓ انحفظ: ${row.name} — ${hm(row.minutes)} ساعة`);
-    picked = ['']; drawPeople(); $('qty').value = ''; $('note').value = ''; $('people').querySelector('select').focus();
+    say(rows.length > 1 ? `✓ انحفظوا ${rows.length}: ` + rows.map(r => `${r.name} ${hm(r.minutes)}`).join('، ') : `✓ انحفظ: ${row.name} — ${hm(row.minutes)} ساعة`);
+    picked = ['']; extras = []; drawPeople(); $('qty').value = ''; $('note').value = ''; $('people').querySelector('select').focus();
     load(); suggest();
   } catch (err) { say(err.message, true); }
   $('save').disabled = false;
@@ -601,10 +668,10 @@ let sheet = null, sortCol = 'التاريخ', sortDir = -1;
 async function loadSheet() {
   $('sheet').innerHTML = `<tr><td class="empty">جاري التحميل…</td></tr>`;
   // كل اللي بيشوف الجدول (المدير، أم محمد، حمزة): كل اسم ملوّن حسب معدل الفرد مقارنة بمعدل نفس أمر العمل بنفس اليوم
-  const [{ rows, notes }, an] = await Promise.all([api('api/hours/all'), api('api/hours/kpi')]);
+  const [{ rows }, an] = await Promise.all([api('api/hours/all'), api('api/hours/kpi')]);
   $('legend').hidden = !an;
   if (an) $('legend').innerHTML = legendHtml();
-  sheet = { rows, notes, an };
+  sheet = { rows, an };
   renderSheet();
 }
 $('sheetHead').onclick = e => {
@@ -614,9 +681,9 @@ $('sheetHead').onclick = e => {
   renderSheet();
 };
 function renderSheet() {
-  const { rows, notes, an } = sheet;
-  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []),
-    'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم أمر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
+  const { rows, an } = sheet;
+  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []), 'الملاحظات',
+    'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم أمر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج'];
   $('sheetHead').innerHTML = '<tr>' + cols.map(c => `<th data-c="${c}" title="اضغطي للترتيب"${c === sortCol ? ' class="sorted"' : ''}>${c}${c === sortCol ? `<i>${sortDir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('') + '</tr>';
   // تجميع: يوم ← أمر عمل ← صفوف
   const days = [];
@@ -629,7 +696,7 @@ function renderSheet() {
   }
   for (const d of days) for (const g of d.groups) {
     g.last = g.rows[g.rows.length - 1]; g.sum = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
-    g.gs = an && an.groups[d.date + '|' + g.wo]; g.note = notes[d.date + '|' + g.wo] || '';
+    g.gs = an && an.groups[d.date + '|' + g.wo];
     for (const r of g.rows) { r._g = g; r._k = an && an.rows[r.id]; r._rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : ''; }
   }
   const dateCells = (date, span) => { const [y, m, dd] = date.split('-'); const rs = span > 1 ? ` rowspan="${span}"` : '';
@@ -641,6 +708,9 @@ function renderSheet() {
     const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
     return nameCell + `<td>${hm(r.minutes)}</td><td>${r.qty ?? ''}</td><td>${r._rate}</td>` + extra;
   };
+  // الملاحظات: لكل سطر (لكل عاملة)
+  const noteCell = r => canColor ? `<td class="l detc notec" data-id="${r.id}" title="اضغطي لتعديل الملاحظة" style="white-space:pre-line">${esc(r.note)}${r.note ? '' : '<small>+ ملاحظة</small>'}</td>`
+    : `<td class="l" style="white-space:pre-line">${esc(r.note)}</td>`;
   const groupCells = (g, span) => {
     const rs = span > 1 ? ` rowspan="${span}"` : '', gs = g.gs;
     const avgs = !an ? '' : !gs ? `<td${rs}></td><td${rs}></td>`
@@ -651,8 +721,7 @@ function renderSheet() {
     return `<td${rs}>${g.rows.length}</td><td${rs}>${g.sum}</td>${avgs}<td${rs}>${esc(g.wo)}</td>
       <td${rs} class="l">${esc(g.last.customer)}</td><td${rs} class="l">${esc(g.last.product)}</td>
       ${canColor ? `<td${rs} class="l detc" data-wo="${esc(g.wo)}" data-date="${g.date}" title="اضغطي لتحديد تفاصيل المنتج">${esc(g.last.details || '')}${g.last.details ? '' : '<small>+ حددي التفاصيل</small>'}</td>`
-        : `<td${rs} class="l">${esc(g.last.details || '')}</td>`}${canColor ? `<td${rs} class="l detc notec" data-wo="${esc(g.wo)}" data-date="${g.date}" title="اضغطي لتعديل الملاحظات" style="white-space:pre-line">${esc(g.note)}${g.note ? '' : '<small>+ ملاحظة</small>'}</td>`
-        : `<td${rs} class="l" style="white-space:pre-line">${esc(g.note)}</td>`}`;
+        : `<td${rs} class="l">${esc(g.last.details || '')}</td>`}`;
   };
   let html = '';
   if (sortCol === 'التاريخ') {
@@ -661,7 +730,7 @@ function renderSheet() {
       const n = d.groups.reduce((s, g) => s + g.rows.length, 0);
       d.groups.forEach((g, gi) => g.rows.forEach((r, i) => {
         const first = gi === 0 && i === 0;
-        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + '</tr>';
+        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r) + noteCell(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + '</tr>';
       }));
     }
   } else {
@@ -672,7 +741,7 @@ function renderSheet() {
       'الكمية المنتجة': r => r.qty, 'معدل الانتاج / عامل': r => r._rate, 'معدل الفرد': r => r._k?.per_person, 'مقارنة بمعدل اليوم': r => r._k?.diff,
       'عدد العمال': r => r._g.rows.length, 'مجموع الانتاج': r => r._g.sum, 'معدل الفرد اليوم': r => r._g.gs?.day_avg,
       'معدل المنتج بالمرات السابقة': r => r._g.gs?.change, 'رقم أمر العمل': r => r.work_order, 'اسم الزبون': r => r._g.last.customer,
-      'وصف المنتج': r => r._g.last.product, 'تفاصيل المنتج': r => r._g.last.details, 'الملاحظات': r => r._g.note,
+      'وصف المنتج': r => r._g.last.product, 'تفاصيل المنتج': r => r._g.last.details, 'الملاحظات': r => r.note,
     }[sortCol];
     const cmp = (a, b) => {
       const x = get(a), y = get(b), nx = num(x), ny = num(y);
@@ -681,7 +750,7 @@ function renderSheet() {
       return (nx != null && ny != null ? nx - ny : String(x).localeCompare(String(y), 'ar')) * sortDir;
     };
     const flat = days.flatMap(d => d.groups.flatMap(g => g.rows)).sort((a, b) => cmp(a, b) || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    for (const r of flat) html += '<tr>' + dateCells(r.date, 1) + rowCells(r) + groupCells(r._g, 1) + '</tr>';
+    for (const r of flat) html += '<tr>' + dateCells(r.date, 1) + rowCells(r) + noteCell(r) + groupCells(r._g, 1) + '</tr>';
   }
   $('sheet').innerHTML = html || `<tr><td colspan="${cols.length}" class="empty">لسا ما في سجلات</td></tr>`;
 }
@@ -693,20 +762,21 @@ function edSync() {
   $('edBag').hidden = ED.unit !== 'كيس';
   const keep = SP; SP = ED; $('edPrev').textContent = buildDetails() || '—'; SP = keep;
 }
-// الضغط على «الملاحظات» بالجدول: تعديل ملاحظات أمر العمل لهاد اليوم
+// الضغط على «الملاحظات» بالجدول: تعديل ملاحظة هاد السطر (هاي العاملة)
 let ntAt = null;
 $('sheet').addEventListener('click', e => {
   const td = e.target.closest('td.notec'); if (!td) return;
-  ntAt = { work_order: td.dataset.wo, date: td.dataset.date };
-  const [y, m, dd] = ntAt.date.split('-');
-  $('ntWho').textContent = `رقم أمر العمل ${ntAt.work_order} · ${+dd}/${+m}/${y}`;
-  $('ntText').value = sheet.notes[ntAt.date + '|' + ntAt.work_order] || ''; $('ntMsg').textContent = '';
+  const r = sheet.rows.find(x => x.id === +td.dataset.id); if (!r) return;
+  ntAt = r.id;
+  const [y, m, dd] = r.date.split('-');
+  $('ntWho').textContent = `${r.name} · رقم أمر العمل ${r.work_order} · ${+dd}/${+m}/${y}`;
+  $('ntText').value = r.note || ''; $('ntMsg').textContent = '';
   $('ntDlg').showModal(); $('ntText').focus();
 });
 $('ntCancel').onclick = () => $('ntDlg').close();
 $('ntSave').onclick = async () => {
   $('ntSave').disabled = true;
-  try { await api('api/hours/notes', { method: 'PUT', body: JSON.stringify({ ...ntAt, notes: $('ntText').value }) }); $('ntDlg').close(); await loadSheet(); }
+  try { await api(`api/hours/${ntAt}/note`, { method: 'PUT', body: JSON.stringify({ note: $('ntText').value }) }); $('ntDlg').close(); await loadSheet(); }
   catch (err) { $('ntMsg').textContent = err.message || 'ما انحفظ'; $('ntMsg').className = 'msg bad'; }
   finally { $('ntSave').disabled = false; }
 };

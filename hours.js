@@ -68,6 +68,39 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     if (c === 0) await pool.query(`ALTER TABLE work_hours ADD COLUMN ${col} ${def}`);
   }
 
+  // ملاحظة لكل سطر (لكل عاملة). قبل كانت الملاحظات لأمر العمل باليوم (work_hours_notes).
+  // مرة وحدة بس: الملاحظات القديمة بتنتقل للسطور: «الاسم: الملاحظة» بتروح لسطر هاد الاسم، والباقي لأول سطر بالأمر.
+  // جدول work_hours_notes بيضل زي ما هو (نسخة احتياط)، بس ما عاد ينقرا.
+  {
+    const [[{ c }]] = await pool.query(`SELECT COUNT(*) c FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='work_hours' AND COLUMN_NAME='note'`);
+    if (c === 0) await pool.query("ALTER TABLE work_hours ADD COLUMN note VARCHAR(2000) NOT NULL DEFAULT ''");
+    await pool.query(`CREATE TABLE IF NOT EXISTS app_migrations (
+      name VARCHAR(80) PRIMARY KEY, ran_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    const [m] = await pool.query("INSERT IGNORE INTO app_migrations (name) VALUES ('hours_notes_per_row')");
+    if (m.affectedRows) {
+      const [nr] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, work_order, notes FROM work_hours_notes");
+      let moved = 0;
+      for (const x of nr) {
+        const [rows] = await pool.query("SELECT id, name, note FROM work_hours WHERE work_date=? AND work_order=? ORDER BY id", [x.d, x.work_order]);
+        if (!rows.length) continue;
+        const add = new Map(rows.map(r => [r.id, []]));
+        for (const line of String(x.notes).split('\n').map(t => t.trim()).filter(Boolean)) {
+          const mm = /^([^:]{1,100}):\s*(.+)$/.exec(line);
+          const hit = mm && rows.find(r => r.name === mm[1].trim());
+          if (hit) add.get(hit.id).push(mm[2]); else add.get(rows[0].id).push(line);
+        }
+        for (const r of rows) {
+          const extra = add.get(r.id); if (!extra.length) continue;
+          await pool.query('UPDATE work_hours SET note=? WHERE id=?', [[r.note, ...extra].filter(Boolean).join('\n').slice(0, 2000), r.id]);
+          moved++;
+        }
+      }
+      if (nr.length) console.log(`✓ ملاحظات ساعات العمل صارت لكل سطر (${moved} سطر)`);
+    }
+  }
+
   // أول تشغيل بس: بنقل بيانات الشيت القديم (28/11 لحد 14/12) من hours-import.json
   const file = path.join(__dirname, 'hours-import.json');
   const [[{ n }]] = await pool.query('SELECT COUNT(*) n FROM work_hours');
@@ -140,6 +173,7 @@ function clean(b, LISTS, workers) {
     name, start_time: s(b.start, 5), end_time: s(b.end, 5),
     lunch: b.lunch ? 1 : 0, prayer: b.prayer ? 1 : 0, evening: b.evening ? 1 : 0,
     qty: b.qty === '' || b.qty == null ? null : Number(b.qty), details: s(b.details, 255),
+    note: String(b.note ?? '').replace(/[ \t]+/g, ' ').trim().slice(0, 500),
   };
   for (const k of SPEC) r[k] = LISTS[k].includes(b[k]) ? b[k] : '';
   if (r.unit !== 'كيس') for (const k of BAG_ONLY) r[k] = '';
@@ -158,7 +192,7 @@ function clean(b, LISTS, workers) {
 
 const ROW_SQL = `SELECT id, DATE_FORMAT(work_date,'%Y-%m-%d') date, work_order, customer, product, name,
   TIME_FORMAT(start_time,'%H:%i') start, TIME_FORMAT(end_time,'%H:%i') end, lunch, prayer, evening, minutes, qty, imported,
-  unit, size, pieces, reinf, bottom, handle, details
+  unit, size, pieces, reinf, bottom, handle, details, note
   FROM work_hours`;
 const shape = r => ({ ...r, lunch: !!r.lunch, prayer: !!r.prayer, evening: !!r.evening, imported: !!r.imported,
   qty: r.qty == null ? null : Number(r.qty) });
@@ -180,16 +214,14 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   // كل السجلات، لتبويب «عرض» (نفس شكل الشيت)
   g('get', '/all', async (req, res) => {
     const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date DESC, id');
-    const [nr] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, work_order, notes FROM work_hours_notes");
-    res.json({ rows: rows.map(shape), notes: Object.fromEntries(nr.map(x => [x.d + '|' + x.work_order, x.notes])) });
+    res.json({ rows: rows.map(shape) });
   });
 
   g('get', '/day', async (req, res) => {
     const d = String(req.query.date || '');
     if (!isDate(d)) return fail(res, 400, 'التاريخ مش صحيح');
     const [rows] = await pool.query(ROW_SQL + ' WHERE work_date=? ORDER BY id', [d]);
-    const [nr] = await pool.query('SELECT work_order, notes FROM work_hours_notes WHERE work_date=?', [d]);
-    res.json({ rows: rows.map(shape), notes: Object.fromEntries(nr.map(x => [x.work_order, x.notes])) });
+    res.json({ rows: rows.map(shape) });
   });
 
   // اقتراحات: الأسماء، وأوامر العمل مع اسم الزبون ووصف المنتج (آخر قيمة لكل أمر)
@@ -237,21 +269,40 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     res.json({ ok: true });
   }));
 
+  // سطر وحد (اسم أو مجموعة «نور+صفا»)، أو people: [{name, start, end, lunch, prayer, evening, qty, note}]
+  // = كل عاملة سطر لحالها بوقتها وكميتها وملاحظتها (نفس التاريخ وأمر العمل والمنتج). كله بينحفظ أو ولا اشي.
   g('post', '', async (req, res) => {
-    const r = clean(req.body, LISTS, await activeWorkers());
-    if (typeof r === 'string') return fail(res, 400, r);
-    const [x] = await pool.query('INSERT INTO work_hours SET ?', { ...r, user_id: req.user.id });
-    const [[row]] = await pool.query(ROW_SQL + ' WHERE id=?', [x.insertId]);
-    await audit.log(req, 'hours', 'add', x.insertId, null, row, `${row.date} · رقم أمر العمل ${row.work_order} · ${row.name}`);
-    // ملاحظة مع السطر: بتنضاف لملاحظات نفس أمر العمل بنفس اليوم، وقبلها اسم العاملة
-    const note = String(req.body.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
-    if (note) {
-      const [[old]] = await pool.query('SELECT notes FROM work_hours_notes WHERE work_date=? AND work_order=?', [row.date, row.work_order]);
-      const t = ((old?.notes ? old.notes + '\n' : '') + `${row.name}: ${note}`).slice(0, 2000);
-      await pool.query('INSERT INTO work_hours_notes VALUES (?,?,?) ON DUPLICATE KEY UPDATE notes=VALUES(notes)', [row.date, row.work_order, t]);
-      await audit.log(req, 'notes', old ? 'edit' : 'add', row.date + '|' + row.work_order, old ? { notes: old.notes } : null, { notes: t }, `${row.date} · رقم أمر العمل ${row.work_order}`);
+    const b = req.body || {}, workers = await activeWorkers();
+    const list = Array.isArray(b.people) && b.people.length ? b.people : [b];
+    if (list.length > MAX_PEOPLE) return fail(res, 400, `أكثر إشي ${MAX_PEOPLE} أفراد`);
+    if (list.length > 1 && new Set(list.map(p => s(p.name, 60))).size !== list.length) return fail(res, 400, 'نفس الاسم مختار مرتين');
+    const recs = [];
+    for (const p of list) {
+      const r = clean(list === b.people ? { ...b, ...p, names: [p.name] } : b, LISTS, workers);
+      if (typeof r === 'string') return fail(res, 400, list.length > 1 && p.name ? `${s(p.name, 60)}: ${r}` : r);
+      recs.push(r);
     }
-    res.status(201).json({ row: shape(row) });
+    const conn = await pool.getConnection(), ids = [];
+    try {
+      await conn.beginTransaction();
+      for (const r of recs) ids.push((await conn.query('INSERT INTO work_hours SET ?', { ...r, user_id: req.user.id }))[0].insertId);
+      await conn.commit();
+    } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
+    const [rows] = await pool.query(ROW_SQL + ' WHERE id IN (?) ORDER BY id', [ids]);
+    for (const row of rows) await audit.log(req, 'hours', 'add', row.id, null, row, `${row.date} · رقم أمر العمل ${row.work_order} · ${row.name}`);
+    res.status(201).json({ row: shape(rows[0]), rows: rows.map(shape) });
+  });
+
+  // ملاحظة السطر (من الجدول أو من قائمة اليوم)
+  g('put', '/:id(\\d+)/note', async (req, res) => {
+    const [[old]] = await pool.query(ROW_SQL + ' WHERE id=?', [+req.params.id]);
+    if (!old) return fail(res, 404, 'السطر مش موجود');
+    const t = String(req.body?.note ?? '').trim().slice(0, 2000);
+    if (t === old.note) return res.json({ ok: true });
+    await pool.query('UPDATE work_hours SET note=? WHERE id=?', [t, old.id]);
+    await audit.log(req, 'notes', old.note ? (t ? 'edit' : 'delete') : 'add', old.id, old.note ? { notes: old.note } : null, t ? { notes: t } : null,
+      `${old.date} · رقم أمر العمل ${old.work_order} · ${old.name}`);
+    res.json({ ok: true });
   });
 
   g('delete', '/:id', async (req, res) => {
@@ -325,8 +376,6 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   // تنزيل الشيت بنفس شكل ملف Excel الأصلي بالضبط
   g('get', '/export.xlsx', async (req, res) => {
     const [all] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
-    const [nr] = await pool.query("SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d, work_order, notes FROM work_hours_notes");
-    const notes = Object.fromEntries(nr.map(x => [x.d + '|' + x.work_order, x.notes]));
 
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Sheet1', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
@@ -373,6 +422,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
           row.getCell('E').value = r.qty;
           row.getCell('F').value = { formula: `(D${n}-(INT(D${n})))*24` }; // نفس معادلات الشيت
           row.getCell('G').value = { formula: `E${n}/F${n}` };
+          row.getCell('M').value = r.note || null; // الملاحظات: لكل سطر
           for (const k of 'ABCDEFGHIJKLMN') style(row.getCell(k), { D: 'h:mm', E: '0.00', F: '0.000' }[k]);
           row.height = 18;
           n++;
@@ -383,10 +433,9 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
         top.getCell('J').value = /^\d+$/.test(gr.wo) ? +gr.wo : gr.wo;
         top.getCell('K').value = last.customer || null;
         top.getCell('L').value = last.product || null;
-        top.getCell('M').value = notes[d.date + '|' + gr.wo] || null;
         top.getCell('N').value = last.details || null;
         top.getCell('H').numFmt = '0';
-        if (gEnd > gStart) for (const k of 'HIJKLMN') ws.mergeCells(`${k}${gStart}:${k}${gEnd}`);
+        if (gEnd > gStart) for (const k of 'HIJKLN') ws.mergeCells(`${k}${gStart}:${k}${gEnd}`);
       }
       const dayEnd = n - 1;
       const [y, m, dd] = d.date.split('-').map(Number);
