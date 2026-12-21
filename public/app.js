@@ -297,6 +297,15 @@ $('pForm').addEventListener('submit', async e => {
   catch (err) { $('pMsg').textContent = err.message; }
 });
 
+// الضغط برّا النافذة بيسكّرها (نفس زر الإلغاء/الإغلاق تبعها). لازم الضغطة تبلش وتخلص برّا، عشان تحديد نص يطلع لبرّا ما يسكّرها.
+let downOn = null;
+document.addEventListener('mousedown', e => { downOn = e.target; });
+document.addEventListener('click', e => {
+  const o = e.target;
+  if (!o.classList?.contains('over') || !o.classList.contains('on') || downOn !== o) return;
+  const btn = o.querySelector('#cancel,[id$="Cancel"],[id$="Close"],#cNo,#noDel');
+  if (btn) btn.click(); else o.classList.remove('on');
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('conf').classList.remove('on'); for (const o of document.querySelectorAll('.over')) o.classList.remove('on'); } });
 
 api('me').then(d => enterApp(d.user)).catch(() => showLogin());
