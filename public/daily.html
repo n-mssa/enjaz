@@ -218,16 +218,16 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
   <div id="secList"></div>
   <div class="r"><input type="text" id="secNew" placeholder="اسم قسم جديد"><button type="button" class="btn sm" id="secAdd">إضافة</button></div>
   <div class="err" id="secErr"></div>
-  <div class="row"><button type="button" class="btn ghost" id="secClose">سكّر</button></div>
+  <div class="row"><button type="button" class="btn ghost" id="secClose">إغلاق</button></div>
 </div></div>
 <!-- الماكينات (للمدير) -->
 <div class="over" id="mOver"><div class="sheet secs" style="max-width:620px">
   <h2>الماكينات</h2>
-  <p style="margin:0 0 6px;color:var(--soft);font-size:14px">القسم اللي إله ماكينات مفعّلة، العملية فيه بتنختار من الماكينات. تغيير الاسم ما بيغيّر العمليات القديمة، بس بيمشي على حسابات النموذج المربوطة بالماكينة. الماكينة الموقوفة ما بتطلع بالنموذج.</p>
+  <p style="margin:0 0 6px;color:var(--soft);font-size:14px">في القسم الذي له ماكينات مفعّلة، يتم اختيار العملية من قائمة الماكينات. تغيير اسم الماكينة لا يغيّر العمليات السابقة، لكنه يُطبَّق على حسابات النموذج المرتبطة بها. الماكينة الموقوفة لا تظهر في النموذج.</p>
   <div id="machList"></div>
   <div class="r" style="margin-top:12px"><select id="machSec" style="flex:0 1 150px"></select><input type="text" id="machNew" placeholder="اسم ماكينة جديدة" maxlength="150"><button type="button" class="btn sm" id="machAdd">إضافة</button></div>
   <div class="err" id="machErr"></div>
-  <div class="row"><button type="button" class="btn ghost" id="machClose">سكّر</button></div>
+  <div class="row"><button type="button" class="btn ghost" id="machClose">إغلاق</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
