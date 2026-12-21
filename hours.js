@@ -51,8 +51,8 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     PRIMARY KEY (work_date, work_order)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
-  // قائمة العاملات: الاسم بالفورم بينختار منها بس (عشان ما ينكتب اسم غلط أو اسم جديد بالغلط).
-  // المدير بيضيف ويخفي من زر «العاملات». أول مرة بتتعبّى من الأسماء الأساسية.
+  // قائمة الأسماء: الاسم بالفورم بينختار منها بس (عشان ما ينكتب اسم غلط أو اسم جديد بالغلط).
+  // المدير بيضيف ويخفي من زر «تعديل الأسماء». أول مرة بتتعبّى من الأسماء الأساسية.
   await pool.query(`CREATE TABLE IF NOT EXISTS hours_workers (
     id         INT AUTO_INCREMENT PRIMARY KEY,
     name       VARCHAR(60)  NOT NULL UNIQUE,
@@ -67,7 +67,7 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
   const [[{ w }]] = await pool.query('SELECT COUNT(*) w FROM hours_workers');
   if (w === 0) {
     for (const nm of SEED_NAMES) await pool.query('INSERT IGNORE INTO hours_workers (name) VALUES (?)', [nm]);
-    console.log(`✓ انعملت قائمة العاملات (${SEED_NAMES.length} اسم)`);
+    console.log(`✓ انعملت قائمة الأسماء (${SEED_NAMES.length} اسم)`);
   }
 
   // ترقية: تفاصيل المنتج اللي بتختارها أم محمد (كيس/علبة، الحجم، القطع، اليد…) — أعمدة جديدة فاضية، ما بتغيّر أي سطر
@@ -77,7 +77,7 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     if (c === 0) await pool.query(`ALTER TABLE work_hours ADD COLUMN ${col} ${def}`);
   }
 
-  // ملاحظة لكل سطر (لكل عاملة). قبل كانت الملاحظات لأمر العمل باليوم (work_hours_notes).
+  // ملاحظة لكل سطر (لكل اسم). قبل كانت الملاحظات لأمر العمل باليوم (work_hours_notes).
   // مرة وحدة بس: الملاحظات القديمة بتنتقل للسطور: «الاسم: الملاحظة» بتروح لسطر هاد الاسم، والباقي لأول سطر بالأمر.
   // جدول work_hours_notes بيضل زي ما هو (نسخة احتياط)، بس ما عاد ينقرا.
   {
@@ -185,14 +185,14 @@ function overtimeOf(r, sched) {
 }
 
 const MAX_PEOPLE = 10;
-// الأسماء: من قائمة العاملات بس. أكثر من شخص بينحفظوا «نور+صفا» (نفس شكل الشيت، والتحليل بيقسمها)
+// الأسماء: من قائمة الأسماء بس. أكثر من شخص بينحفظوا «نور+صفا» (نفس شكل الشيت، والتحليل بيقسمها)
 function pickNames(b, workers) {
   const list = (Array.isArray(b.names) ? b.names : String(b.name ?? '').split('+')).map(x => s(x, 60));
   if (!list.length || list.some(x => !x)) return { error: 'اختاري اسم لكل فرد' };
   if (list.length > MAX_PEOPLE) return { error: `أكثر إشي ${MAX_PEOPLE} أفراد بالسطر` };
   if (new Set(list).size !== list.length) return { error: 'نفس الاسم مختار مرتين' };
   const bad = list.find(x => !workers.includes(x));
-  if (bad) return { error: `«${bad}» مش بقائمة العاملات. اطلبي من المدير يضيفها` };
+  if (bad) return { error: `«${bad}» مش بقائمة الأسماء. أضيفيه من «+ اسم جديد…»` };
   return { name: list.join('+') };
 }
 
@@ -273,10 +273,10 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     .map(x => [x.name, parseSchedule(x.schedule)]).filter(x => x[1]));
   const activeWorkers = async () => (await pool.query('SELECT name FROM hours_workers WHERE active=1'))[0]
     .map(x => x.name).sort((a, b) => a.localeCompare(b, 'ar'));
-
-  // قائمة العاملات: المدير بيشوف القائمة وبيخفي. الإضافة للمدير وللي بتسجّل الساعات (اسم ناقص من القائمة)
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'));
-  app.get('/api/hours/workers', auth, adminOnly, wrap(async (req, res) => {
+  // «تعديل الأسماء»: المدير، واللي عندها «ساعات العمل: تسجيل» (إضافة، إخفاء، والدوام)
+  const adminOrEditor = (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'ما عندك صلاحية على قائمة الأسماء'));
+  app.get('/api/hours/workers', auth, adminOrEditor, wrap(async (req, res) => {
     const [rows] = await pool.query(`SELECT w.id, w.name, w.active, w.schedule,
       (SELECT COUNT(*) FROM work_hours h WHERE h.name=w.name OR h.name LIKE CONCAT(w.name,'+%') OR h.name LIKE CONCAT('%+',w.name)
         OR h.name LIKE CONCAT('%+',w.name,'+%')) used
@@ -284,7 +284,6 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     res.json({ default_schedule: DEFAULT_SCHEDULE, rows: rows.map(r => ({ ...r, active: !!r.active, used: +r.used,
       custom: !!(r.schedule && parseSchedule(r.schedule)), schedule: (r.schedule && parseSchedule(r.schedule)) || DEFAULT_SCHEDULE })).sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'ar')) });
   }));
-  const adminOrEditor = (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'ما عندك صلاحية تضيفي اسم'));
   app.post('/api/hours/workers', auth, adminOrEditor, wrap(async (req, res) => {
     const name = s(req.body?.name, 60);
     if (!name) return fail(res, 400, 'اكتب الاسم');
@@ -293,10 +292,10 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     if (old?.active) return fail(res, 409, 'الاسم موجود بالقائمة');
     if (old) await pool.query('UPDATE hours_workers SET active=1 WHERE id=?', [old.id]);
     else await pool.query('INSERT INTO hours_workers (name) VALUES (?)', [name]);
-    await audit.log(req, 'workers', 'add', old?.id ?? name, null, { name }, `قائمة العاملات · ${name}`);
+    await audit.log(req, 'workers', 'add', old?.id ?? name, null, { name }, `قائمة الأسماء · ${name}`);
     res.status(201).json({ ok: true });
   }));
-  app.put('/api/hours/workers/:id', auth, adminOnly, wrap(async (req, res) => {
+  app.put('/api/hours/workers/:id', auth, adminOrEditor, wrap(async (req, res) => {
     const [[old]] = await pool.query('SELECT id, name, active, schedule FROM hours_workers WHERE id=?', [+req.params.id]);
     if (!old) return fail(res, 404, 'الاسم مش موجود');
     // الدوام: سبع أيام [من، لحد] أو null للعطلة. reset = يرجع للافتراضي
@@ -314,12 +313,12 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     }
     const active = req.body?.active ? 1 : 0;
     await pool.query('UPDATE hours_workers SET active=? WHERE id=?', [active, old.id]);
-    await audit.log(req, 'workers', 'edit', old.id, { active: !!old.active }, { active: !!active }, `قائمة العاملات · ${old.name}`);
+    await audit.log(req, 'workers', 'edit', old.id, { active: !!old.active }, { active: !!active }, `قائمة الأسماء · ${old.name}`);
     res.json({ ok: true });
   }));
 
   // سطر وحد (اسم أو مجموعة «نور+صفا»)، أو people: [{name, start, end, lunch, prayer, evening, qty, note}]
-  // = كل عاملة سطر لحالها بوقتها وكميتها وملاحظتها (نفس التاريخ وأمر العمل والمنتج). كله بينحفظ أو ولا اشي.
+  // = كل اسم سطر لحالها بوقتها وكميتها وملاحظتها (نفس التاريخ وأمر العمل والمنتج). كله بينحفظ أو ولا اشي.
   g('post', '', async (req, res) => {
     const b = req.body || {}, workers = await activeWorkers();
     const list = Array.isArray(b.people) && b.people.length ? b.people : [b];
@@ -393,9 +392,9 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     res.json({ ok: true });
   });
 
-  // ── أداء العاملات (للمدير بس) ──
+  // ── الأداء (للمدير بس) ──
   // كل سطر: معدل الفرد = الكمية ÷ عدد الأسماء (الـ + بتفصل بين الأشخاص) ÷ الساعات،
-  // ومقارنته بمعدل الفرد لنفس أمر العمل (كل الأيام). وتقرير أسبوعي لكل عاملة.
+  // ومقارنته بمعدل الفرد لنفس أمر العمل (كل الأيام). وتقرير أسبوعي لكل اسم.
   // المدير: كل اشي. حساب «ساعات العمل: تسجيل» (أم محمد): ألوان الشيت ومعدلات المنتج بس، بدون تبويب الأداء
   app.get('/api/hours/kpi', auth, (req, res, next) => (req.user.role === 'admin' || canView(req.user) ? next() : fail(res, 403, 'هاي للمدير بس')), wrap(async (req, res) => {
     const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
@@ -522,7 +521,7 @@ function weekOf(date) {
 }
 
 function analyze(rows, { from = null, to = null } = {}) {
-  // المعدل اللي بنقارن فيه كل عاملة: معدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم
+  // المعدل اللي بنقارن فيه كل اسم: معدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم
   // (مجموع الكمية ÷ مجموع ساعات الأشخاص). «+» بالاسم = أكثر من شخص.
   const usable = rows.filter(r => r.qty > 0 && r.minutes > 0);
   const personHours = r => (r.minutes / 60) * (splitNames(r.name).length || 1);
