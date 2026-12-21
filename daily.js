@@ -295,7 +295,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     res.json(await allMachines());
   });
 
-  // ── حساب «نموذج قسم بس» (role = machine): بيعبّي نموذج التقرير لقسمه بس، بتاريخ اليوم، وما بيشوف أي سجل.
+  // ── حساب «نموذج قسم بس» (role = machine): بيعبّي نموذج التقرير لقسمه بس، لليوم أو لآخر FORM_BACK أيام، وبيشوف تسجيلاته هو بس.
   // بأقسام الماكينات (سراج، فلكسو) مربوط بماكينة وحدة (العملية = الماكينة). بباقي الأقسام بيكتب العملية.
   const onlyForm = (req, res, next) => (req.user.role === 'machine' ? next() : fail(res, 403, 'هاي لحسابات النموذج بس'));
   const formSection = async u => {
@@ -314,24 +314,27 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
       machines: any ? sec.list : null, date, status: d?.status || 'open',
       hours: perms.has(req.user, 'hours_edit'), reports: perms.has(req.user, 'daily_view') });
   }));
-  // «تسجيلاتي»: اللي كتبه هالحساب اليوم ومبارح، بيقدر يعدّله أو يحذفه لحد ما يرحّل اليوم
-  const formDays = () => { const t = ammanDate(); return [t, new Date(Date.parse(t + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10)]; };
+  // «تسجيلاتي»: اللي كتبه هالحساب بآخر FORM_BACK أيام، بيقدر يعدّله أو يحذفه لحد ما يرحّل اليوم
+  // حساب النموذج بيقدر يسجّل لليوم ولآخر FORM_BACK أيام (مثلاً المسؤول كان غايب مبارح وبدّه يضيف عنه)
+  const FORM_BACK = 7;
+  const formDays = () => { const t = ammanDate(); return [t, new Date(Date.parse(t + 'T00:00:00Z') - FORM_BACK * 864e5).toISOString().slice(0, 10)]; };
+  const formDayOk = d => { const [t, from] = formDays(); return isDate(d) && d >= from && d <= t; };
   const postedDays = async uid => (await pool.query(`SELECT DATE_FORMAT(work_date,'%Y-%m-%d') d FROM daily_posts WHERE user_id=? AND work_date>=?`,
     [uid, formDays()[1]]))[0].map(x => x.d);
   const assertNotPosted = async (uid, date) => {
     if ((await postedDays(uid)).includes(date)) bad(409, 'هاد اليوم مرحّل، فما بتقدر تغيّر فيه. احكي مع المشرف');
   };
   app.get('/api/daily/machine/mine', auth, onlyForm, w(async (req, res) => {
-    const [today, y] = formDays();
-    const rows = await loadRows('o.created_by=? AND o.work_date>=?', [req.user.id, y]);
-    res.json({ today, yesterday: y, posted: await postedDays(req.user.id),
+    const [today, from] = formDays();
+    const rows = await loadRows('o.created_by=? AND o.work_date>=?', [req.user.id, from]);
+    res.json({ today, from, yesterday: new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), posted: await postedDays(req.user.id),
       rows: rows.reverse().map(r => ({ id: r.id, work_date: r.work_date, ...Object.fromEntries(MINE_COLS.map(k => [k, r[k]])) })) });
   }));
   const MINE_COLS = ['operation', 'job_no', 'product', 'quantity', 'workers', 'start_time', 'end_time', 'downtime_min', 'waste_operational', 'waste_external', 'shift', 'item_status', 'note'];
   const myEntry = async (req) => {
     const [[row]] = await pool.query(`SELECT id, DATE_FORMAT(work_date,'%Y-%m-%d') work_date, section_id, operation FROM daily_entries WHERE id=? AND created_by=?`,
       [+req.params.id || 0, req.user.id]);
-    if (!row || !formDays().includes(row.work_date)) bad(404, 'العملية مش موجودة');
+    if (!row || !formDayOk(row.work_date)) bad(404, 'العملية مش موجودة');
     await assertNotPosted(req.user.id, row.work_date);
     return row;
   };
@@ -355,13 +358,13 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
   }));
   app.post('/api/daily/machine/post', auth, onlyForm, w(async (req, res) => {
     const date = String(req.body?.date || '');
-    if (!formDays().includes(date)) bad(400, 'التاريخ مش صحيح');
+    if (!formDayOk(date)) bad(400, 'التاريخ مش صحيح');
     await pool.query('INSERT IGNORE INTO daily_posts (user_id, work_date, posted_at) VALUES (?,?,NOW())', [req.user.id, date]);
     await audit.log(req, 'daily', 'post', null, null, { work_date: date }, `ترحيل ${date} · ${req.user.full_name}`);
     res.json({ ok: true });
   }));
   app.post('/api/daily/machine', auth, onlyForm, w(async (req, res) => {
-    const date = ammanDate(), sec = await formSection(req.user);
+    const date = req.body?.date ? (formDayOk(req.body.date) ? req.body.date : bad(400, `التاريخ لازم يكون اليوم أو آخر ${FORM_BACK} أيام`)) : ammanDate(), sec = await formSection(req.user);
     if (sec.machines && !req.user.machine) bad(400, 'حسابك مش مربوط بماكينة. احكي مع المدير');
     await assertNotPosted(req.user.id, date);
     // ماكينة وحدة: دايماً ماكينته. «كل الماكينات»: لازم يختار وحدة من ماكينات القسم
@@ -372,7 +375,7 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     const [x] = await pool.query('INSERT INTO daily_entries SET ?', { work_date: date, section_id: sec.id, created_by: req.user.id, ...e });
     const out = (await loadRows('o.id=?', [x.insertId]))[0];
     await audit.log(req, 'daily', 'add', x.insertId, null, entrySnap(out), entryLabel(out));
-    res.status(201).json({ ok: true, quantity: out.quantity, job_no: out.job_no, operation: out.operation });
+    res.status(201).json({ ok: true, date, quantity: out.quantity, job_no: out.job_no, operation: out.operation });
   }));
 
   r('get', '/sections', VIEW, async (req, res) => {

@@ -67,9 +67,10 @@ input,select{width:100%;border:2px solid var(--line);background:#fff;border-radi
       <div class="soft" id="sub"></div>
     </div>
     <div class="ok" id="okMsg" hidden></div>
-    <div class="ok" id="postedMsg" hidden>رحّلت تسجيلات اليوم ✓ فما في إضافة عليه. إذا في إشي ناقص احكي مع المشرف.</div>
     <form id="f" class="card" novalidate autocomplete="off">
       <div class="editing" id="editMsg" hidden></div>
+      <div style="margin-bottom:12px"><label for="wdate">التاريخ <small class="soft">(لو بتضيف عن يوم فات، غيّره)</small></label><input type="date" id="wdate" dir="ltr"></div>
+      <div class="editing" id="postedMsg" hidden>هاد اليوم مرحّل ✓ فما في إضافة عليه. إذا في إشي ناقص احكي مع المشرف.</div>
       <div class="grid">
         <div><label for="job_no">رقم أمر العمل <b class="req">*</b></label><input type="text" id="job_no" dir="ltr" inputmode="numeric"></div>
         <div><label for="product">اسم المنتج <b class="req">*</b></label><input type="text" id="product"></div>
@@ -103,7 +104,7 @@ input,select{width:100%;border:2px solid var(--line);background:#fff;border-radi
   </div>
 </main>
 <script>
-// حساب «نموذج قسم بس»: نموذج واحد لقسمه (وبسراج لماكينته) بتاريخ اليوم. وتحته تسجيلاته اليوم ومبارح.
+// حساب «نموذج قسم بس»: نموذج واحد لقسمه (وبسراج لماكينته) بتاريخ اليوم. وتحته تسجيلاته بآخر أسبوع.
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FIELDS = ['job_no', 'product', 'operation', 'quantity', 'workers', 'start_time', 'end_time', 'downtime_min', 'waste_operational', 'waste_external', 'shift', 'item_status', 'note'];
@@ -135,6 +136,7 @@ async function start() {
   $('pickF').hidden = !j.machines;
   if (j.machines) { $('mach').textContent = 'قسم ' + j.section; $('machPick').innerHTML = '<option value="">اختار الماكينة…</option>' + j.machines.map(m => `<option>${esc(m)}</option>`).join(''); }
   $('f').hidden = noMach;
+  $('wdate').max = j.date; if (!$('wdate').value) $('wdate').value = j.date;
   loadMine();
 }
 // تسجيلاتي اليوم ومبارح: تعديل وحذف لحد ما يرحّل اليوم
@@ -142,17 +144,14 @@ let J = null, M = null, editId = null;
 const isPosted = d => M && M.posted.includes(d);
 async function loadMine() {
   try { M = await api('daily/machine/mine'); } catch { return; }
-  const day = d => (d === M.today ? 'اليوم' : 'مبارح');
-  // اليوم مرحّل: ما في إضافة عليه
-  const todayPosted = isPosted(M.today);
-  $('f').hidden = J.needs_machine && !J.machine || (todayPosted && !editId);
-  $('postedMsg').hidden = !todayPosted || !!editId;
+  const day = d => (d === M.today ? 'اليوم' : d === M.yesterday ? 'مبارح' : '');
+  $('wdate').min = M.from; checkDate();
   $('mine').hidden = false;
   $('mine').innerHTML = `<b>تسجيلاتي</b><div class="soft" style="font-size:14px">راجع اللي دخّلته، عدّل إذا في غلط، وبعدين اضغط «ترحيل». بعد الترحيل ما بتقدر تغيّر.</div>`
-    + [M.yesterday, M.today].map(d => {
+    + [...new Set([M.today, ...M.rows.map(r => r.work_date)])].sort().map(d => {
       const rows = M.rows.filter(r => r.work_date === d), p = isPosted(d);
-      return `<div class="dayh"><b>${day(d)} · ${dname(d)}</b>
-          ${p ? '<span class="tag">✓ مرحّل</span>' : rows.length ? `<button type="button" class="sbtn post" data-post="${d}">ترحيل ${day(d)}</button>` : ''}</div>`
+      return `<div class="dayh"><b>${day(d) ? day(d) + ' · ' : ''}${dname(d)}</b>
+          ${p ? '<span class="tag">✓ مرحّل</span>' : rows.length ? `<button type="button" class="sbtn post" data-post="${d}">ترحيل${day(d) ? ' ' + day(d) : ''}</button>` : ''}</div>`
         + (rows.length ? rows.map(r => `<div class="row1">
           <div><b>${esc(r.operation)}</b> · ${esc(r.product)}</div>
           <div class="soft">أمر العمل <span dir="ltr">${esc(r.job_no)}</span> · الكمية ${esc(r.quantity)}${r.item_status ? ' ' + esc(r.item_status) : ''}
@@ -161,7 +160,14 @@ async function loadMine() {
           : '<div class="soft" style="margin:6px 0">ما في تسجيلات.</div>');
     }).join('');
 }
+// اليوم المختار مرحّل؟ ما في إضافة عليه
+function checkDate() {
+  const p = !editId && isPosted($('wdate').value);
+  $('postedMsg').hidden = !p; $('save').disabled = p;
+}
+$('wdate').addEventListener('change', () => { $('err').textContent = ''; checkDate(); });
 function stopEdit() {
+  $('wdate').disabled = false;
   editId = null; $('editMsg').hidden = true; $('cancelEdit').hidden = true; $('save').textContent = 'حفظ';
   for (const k of FIELDS) if (k !== 'shift') $(k).value = '';
   if (!$('pickF').hidden) $('machPick').value = '';
@@ -176,9 +182,10 @@ $('mine').addEventListener('click', async e => {
       editId = r.id;
       for (const k of FIELDS) if (k in r) $(k).value = r[k] ?? '';
       if (!$('pickF').hidden) $('machPick').value = r.operation;
-      $('editMsg').textContent = `بتعدّل عملية ${r.work_date === M.today ? 'اليوم' : 'مبارح'}: ${r.operation} · أمر العمل ${r.job_no}`;
+      $('wdate').value = r.work_date; $('wdate').disabled = true; checkDate();
+      $('editMsg').textContent = `بتعدّل عملية ${dname(r.work_date)}: ${r.operation} · أمر العمل ${r.job_no}`;
       $('editMsg').hidden = false; $('cancelEdit').hidden = false; $('save').textContent = 'حفظ التعديل';
-      $('f').hidden = false; $('postedMsg').hidden = true; $('f').scrollIntoView({ behavior: 'smooth' });
+      $('f').scrollIntoView({ behavior: 'smooth' });
     } else if (b.dataset.del) {
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'أكيد؟ حذف'; return; }
       await api('daily/machine/mine/' + b.dataset.del, { method: 'DELETE' });
@@ -209,8 +216,8 @@ $('f').onsubmit = async e => {
       await api('daily/machine/mine/' + editId, { method: 'PUT', body });
       $('okMsg').textContent = 'انحفظ التعديل ✓'; $('okMsg').hidden = false; stopEdit();
     } else {
-      const r = await api('daily/machine', { method: 'POST', body });
-      $('okMsg').textContent = `انحفظ ✓ · ${r.operation} · رقم أمر العمل ${r.job_no} · الكمية ${r.quantity}`; $('okMsg').hidden = false;
+      const r = await api('daily/machine', { method: 'POST', body: { ...body, date: $('wdate').value } });
+      $('okMsg').textContent = `انحفظ ✓ · ${r.date === J.date ? '' : dname(r.date) + ' · '}${r.operation} · رقم أمر العمل ${r.job_no} · الكمية ${r.quantity}`; $('okMsg').hidden = false;
       for (const k of FIELDS) if (!['shift'].includes(k)) $(k).value = '';
     }
     window.scrollTo(0, 0); loadMine();
