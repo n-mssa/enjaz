@@ -207,7 +207,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   const activeWorkers = async () => (await pool.query('SELECT name FROM hours_workers WHERE active=1'))[0]
     .map(x => x.name).sort((a, b) => a.localeCompare(b, 'ar'));
 
-  // قائمة العاملات: المدير بس بيضيف ويخفي (اللي بتسجّل بتختار منها)
+  // قائمة العاملات: المدير بيشوف القائمة وبيخفي. الإضافة للمدير وللي بتسجّل الساعات (اسم ناقص من القائمة)
   const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : fail(res, 403, 'هاي للمدير بس'));
   app.get('/api/hours/workers', auth, adminOnly, wrap(async (req, res) => {
     const [rows] = await pool.query(`SELECT w.id, w.name, w.active,
@@ -216,7 +216,8 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
       FROM hours_workers w`);
     res.json({ rows: rows.map(r => ({ ...r, active: !!r.active, used: +r.used })).sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'ar')) });
   }));
-  app.post('/api/hours/workers', auth, adminOnly, wrap(async (req, res) => {
+  const adminOrEditor = (req, res, next) => (req.user.role === 'admin' || canEdit(req.user) ? next() : fail(res, 403, 'ما عندك صلاحية تضيفي اسم'));
+  app.post('/api/hours/workers', auth, adminOrEditor, wrap(async (req, res) => {
     const name = s(req.body?.name, 60);
     if (!name) return fail(res, 400, 'اكتب الاسم');
     if (name.includes('+')) return fail(res, 400, 'اسم وحدة بس، بدون +');

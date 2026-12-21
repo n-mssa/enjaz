@@ -362,7 +362,8 @@ async function start() {
   $('people').querySelector('select')?.focus();
 }
 
-// عدد الافراد: الافتراضي واحد. لكل فرد قائمة يختار منها اسم (ما في كتابة، عشان ما يصير اسم غلط أو جديد)
+// عدد الافراد: الافتراضي واحد. لكل فرد قائمة يختار منها اسم (ما في كتابة حرة، عشان ما يصير نفس الاسم بكذا شكل).
+// اسم ناقص: «+ اسم جديد…» آخر القائمة بيضيفه للقائمة (والمدير بيقدر يخفيه من «العاملات»)
 let picked = [''];
 function drawPeople() {
   const taken = new Set(picked.filter(Boolean));
@@ -372,17 +373,31 @@ function drawPeople() {
   $('people').innerHTML = picked.map((v, i) => `<div class="person">${picked.length > 1 ? `<span>${i + 1}</span>` : ''}
     <select data-i="${i}" aria-label="الفرد ${i + 1}" required><option value="">اختاري الاسم…</option>
     ${[...new Set([...NAMES, ...(v && !NAMES.includes(v) ? [v] : [])])].map(n => `<option value="${esc(n)}"${n === v ? ' selected' : ''}${n !== v && taken.has(n) ? ' disabled' : ''}>${esc(n)}</option>`).join('')}
-    </select></div>`).join('');
+    <option value="__new__">+ اسم جديد…</option></select></div>`).join('');
 }
 function setCount(n) {
   n = Math.max(1, Math.min(MAXP, n));
   picked = Array.from({ length: n }, (_, i) => picked[i] || '');
   drawPeople();
 }
+async function addName(i) {
+  const raw = prompt('اسم العاملة الجديدة (اسم وحدة):');
+  const name = (raw || '').replace(/\s+/g, ' ').trim();
+  if (!name) { drawPeople(); return; }
+  const have = NAMES.find(n => n === name);
+  if (!have) {
+    try { await api('api/hours/workers', { method: 'POST', body: JSON.stringify({ name }) }); }
+    catch (err) { if (!/موجود/.test(err.message)) { alert(err.message); drawPeople(); return; } }
+    NAMES = [...NAMES, name].sort((a, b) => a.localeCompare(b, 'ar'));
+  }
+  picked[i] = picked.includes(name) ? '' : name; drawPeople();
+  $('people').querySelector(`select[data-i="${i}"]`)?.focus();
+}
 $('cntUp').onclick = () => { setCount(picked.length + 1); $('people').querySelector(`select[data-i="${picked.length - 1}"]`)?.focus(); };
 $('cntDn').onclick = () => setCount(picked.length - 1);
 $('people').addEventListener('change', e => {
   const sel = e.target.closest('select'); if (!sel) return;
+  if (sel.value === '__new__') { addName(+sel.dataset.i); return; }
   picked[+sel.dataset.i] = sel.value; drawPeople();
   const next = $('people').querySelector(`select[data-i="${+sel.dataset.i + 1}"]`);
   (next && !next.value ? next : $('people').querySelector(`select[data-i="${sel.dataset.i}"]`)).focus();
