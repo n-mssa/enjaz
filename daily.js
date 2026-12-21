@@ -57,7 +57,10 @@ function totalsOf(rows) {
     operations: a.operations + 1, quantity: a.quantity + r.quantity, run_min: a.run_min + (r.run_min ?? 0),
     timed_quantity: a.timed_quantity + (r.run_min ? r.quantity : 0), downtime_min: a.downtime_min + r.downtime_min,
     waste_operational: a.waste_operational + r.waste_operational, waste_external: a.waste_external + r.waste_external,
-  }), { operations: 0, quantity: 0, timed_quantity: 0, run_min: 0, downtime_min: 0, waste_operational: 0, waste_external: 0 });
+    // الكمية حسب حالة الصنف: FG جاهز، WP نصف مصنع، وبدون حالة
+    qty_fg: a.qty_fg + (r.item_status === 'FG' ? r.quantity : 0), qty_wp: a.qty_wp + (r.item_status === 'WP' ? r.quantity : 0),
+    qty_none: a.qty_none + (r.item_status === 'FG' || r.item_status === 'WP' ? 0 : r.quantity),
+  }), { qty_fg: 0, qty_wp: 0, qty_none: 0, operations: 0, quantity: 0, timed_quantity: 0, run_min: 0, downtime_min: 0, waste_operational: 0, waste_external: 0 });
   t.waste_total = t.waste_operational + t.waste_external;
   t.waste_pct = t.quantity + t.waste_total > 0 ? round1((t.waste_total / (t.quantity + t.waste_total)) * 100) : 0;
   return t;

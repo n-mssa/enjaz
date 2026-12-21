@@ -243,6 +243,8 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
 const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const dname = d => { const [y, m, dd] = d.split('-').map(Number); return `${DAYS[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]} ${dd}/${m}/${y}`; };
 const shift = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+// تحت «الكمية المنتجة»: كم منها جاهز (FG) وكم نصف مصنع (WP)
+const qtySplit = t => `<small>FG جاهز ${fmt(t.qty_fg)} · WP نصف مصنع ${fmt(t.qty_wp)}${t.qty_none ? ` · بدون حالة ${fmt(t.qty_none)}` : ''}</small>`;
 const STATUS = { open: 'مفتوح للإدخال', submitted: 'بانتظار الاعتماد', approved: 'معتمد' };
 const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2800); };
 
@@ -340,7 +342,7 @@ function renderDay() {
       <select id="mvTo" style="width:auto">${sections.filter(s => s.id !== sec).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
       <button type="button" class="btn ghost sm" id="mvGo" style="min-height:44px">نقل اليوم</button></div>` : ''}`;
   $('kpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div>
-    <div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong></div>
+    <div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong>${qtySplit(t)}</div>
     <div><span>ساعات العمل الفعلية</span><strong dir="ltr" style="text-align:end">${hm(t.run_min)}</strong>${t.downtime_min ? `<small>توقف ${hm(t.downtime_min)}</small>` : ''}</div>
     <div><span>مجموع التالف</span><strong>${fmt(t.waste_total)}</strong><small>تشغيلي ${fmt(t.waste_operational)} · خارجي ${fmt(t.waste_external)}</small></div>
     <div><span>نسبة التالف</span><strong>${fmt(t.waste_pct)}%</strong><small>من (المنتج + التالف)</small></div>`;
@@ -509,7 +511,7 @@ async function loadSum() {
   try { s = await api('daily/summary?' + q); } catch (err) { $('sum').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
   $('sInfo').textContent = `${secName()} · ${s.days.total} يوم مسجّل، منهم ${s.days.approved} معتمد`;
   const t = s.totals;
-  $('sKpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div><div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong></div>
+  $('sKpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div><div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong>${qtySplit(t)}</div>
     <div><span>ساعات العمل الفعلية</span><strong dir="ltr" style="text-align:end">${hm(t.run_min)}</strong></div>
     <div><span>مجموع التالف</span><strong>${fmt(t.waste_total)}</strong><small>تشغيلي ${fmt(t.waste_operational)} · خارجي ${fmt(t.waste_external)}</small></div>
     <div><span>نسبة التالف</span><strong>${fmt(t.waste_pct)}%</strong></div>`;
