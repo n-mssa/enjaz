@@ -194,7 +194,7 @@ td.detc small{color:var(--acc);display:block}
         </div>
         <label class="tick"><input type="checkbox" id="lunch"><span>استراحة الغدا</span><small>30 دقيقة</small></label>
         <label class="tick"><input type="checkbox" id="prayer"><span>الصلاة</span><small>20 دقيقة</small></label>
-        <label class="tick"><input type="checkbox" id="evening"><span>استراحة الساعة 6</span><small>10 دقايق</small></label>
+        <label class="tick"><input type="checkbox" id="evening"><span>استراحة الساعة 5</span><small>10 دقايق</small></label>
         <div class="net"><span>عدد ساعات العمل</span><strong id="net">—</strong></div>
         <div class="f"><label class="l" for="qty">الكمية المنتجة</label><input type="number" id="qty" inputmode="numeric" min="0" step="any"></div>
         <div class="f"><label class="l" for="note">ملاحظات <small class="det">(اختياري)</small></label><textarea id="note" rows="2" maxlength="500"></textarea></div>
@@ -410,6 +410,7 @@ function vals(i) {
   if (i === 0) return firstVals();
   const prev = vals(i - 1), x = extras[i - 1], out = { qty: x.v.qty ?? '', note: x.v.note ?? '' };
   for (const k of FOLLOW) out[k] = x.touched.has(k) ? x.v[k] : prev[k];
+  if (!x.touched.has('evening')) out.evening = covers5(out.from, out.to); // استراحة 5: حسب وقتها هي، إلا إذا غيّرتيها باليد
   return out;
 }
 const netOf = v => { const a = toMin(v.from), z = toMin(v.to); if (a === null || z === null) return null; if (z <= a) return -1;
@@ -427,7 +428,7 @@ function drawExtras() {
       <div class="follow">${x.touched.size ? '' : 'نفس وقت اللي قبلها، وبتقدري تغيّريه'}</div>
       <div class="row f"><div><label class="l">من الساعة</label><input type="time" data-k="from" value="${esc(v.from)}" required></div>
         <div><label class="l">لحد الساعة</label><input type="time" data-k="to" value="${esc(v.to)}" required></div></div>
-      ${tick('lunch', 'استراحة الغدا', '30 دقيقة')}${tick('prayer', 'الصلاة', '20 دقيقة')}${tick('evening', 'استراحة الساعة 6', '10 دقايق')}
+      ${tick('lunch', 'استراحة الغدا', '30 دقيقة')}${tick('prayer', 'الصلاة', '20 دقيقة')}${tick('evening', 'استراحة الساعة 5', '10 دقايق')}
       <div class="net"><span>عدد ساعات العمل</span><strong data-net>${netTxt(netOf(v))}</strong></div>
       <div class="f"><label class="l">الكمية المنتجة</label><input type="number" data-k="qty" inputmode="numeric" min="0" step="any" value="${esc(v.qty)}"></div>
       <div class="f"><label class="l">ملاحظات <small class="det">(اختياري)</small></label><textarea data-k="note" rows="2" maxlength="500">${esc(v.note)}</textarea></div></div>`;
@@ -447,6 +448,7 @@ $('extra').addEventListener('input', e => {
   const x = extras[+blk.dataset.j], k = el.dataset.k;
   x.v[k] = el.type === 'checkbox' ? el.checked : el.value;
   if (FOLLOW.includes(k)) x.touched.add(k);
+  if (k === 'from' || k === 'to') x.touched.delete('evening'); // تغيّر الوقت: استراحة 5 بترجع تنحسب لحالها
   refreshFollow();
 });
 async function addName(i) {
@@ -556,7 +558,7 @@ async function load() {
       <div class="gh"><b>رقم أمر العمل ${esc(g.wo)}</b>${last.customer ? ' · ' + esc(last.customer) : ''}${last.product ? '<br>' + esc(last.product) : ''}${last.details ? '<br><small>' + esc(last.details) + '</small>' : ''}</div>
       <table><thead><tr><th>الاسم</th><th class="num">ساعات</th><th class="num">الكمية</th><th></th></tr></thead><tbody>
       ${g.rows.map(r => {
-        const br = [r.lunch && 'غدا', r.prayer && 'صلاة', r.evening && 'استراحة 6'].filter(Boolean).join('، ');
+        const br = [r.lunch && 'غدا', r.prayer && 'صلاة', r.evening && 'استراحة 5'].filter(Boolean).join('، ');
         return `<tr><td>${esc(r.name)}<small>${r.start ? r.start + ' – ' + r.end + (br ? ' · ناقص ' + br : '') : 'من الشيت القديم'}</small>
           <input class="rn" data-id="${r.id}" value="${esc(r.note)}" placeholder="+ ملاحظة" maxlength="500" aria-label="ملاحظة ${esc(r.name)}"></td>
           <td class="num"><b>${hm(r.minutes)}</b></td><td class="num">${r.qty ?? ''}</td>
@@ -610,7 +612,9 @@ $('form').onsubmit = async e => {
   $('save').disabled = false;
 };
 
-['from', 'to'].forEach(k => $(k).addEventListener('input', showNet));
+// استراحة الساعة 5: بتنعلّم لحالها إذا الوقت بيمرق على الساعة 5 العصر (وبتقدري تشيليها)
+const covers5 = (f, t) => { const a = toMin(f), z = toMin(t); return a !== null && z !== null && a < 17 * 60 && z > 17 * 60; };
+['from', 'to'].forEach(k => $(k).addEventListener('input', () => { $('evening').checked = covers5($('from').value, $('to').value); showNet(); }));
 ['lunch', 'prayer', 'evening'].forEach(k => $(k).addEventListener('change', showNet));
 $('date').addEventListener('change', () => { $('msg').textContent = ''; if ($('date').value) load(); });
 
