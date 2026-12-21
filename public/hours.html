@@ -682,8 +682,8 @@ $('sheetHead').onclick = e => {
 };
 function renderSheet() {
   const { rows, an } = sheet;
-  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []),
-    'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم أمر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج', 'الملاحظات'];
+  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []), 'الملاحظات',
+    'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم أمر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج'];
   $('sheetHead').innerHTML = '<tr>' + cols.map(c => `<th data-c="${c}" title="اضغطي للترتيب"${c === sortCol ? ' class="sorted"' : ''}>${c}${c === sortCol ? `<i>${sortDir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('') + '</tr>';
   // تجميع: يوم ← أمر عمل ← صفوف
   const days = [];
@@ -730,7 +730,7 @@ function renderSheet() {
       const n = d.groups.reduce((s, g) => s + g.rows.length, 0);
       d.groups.forEach((g, gi) => g.rows.forEach((r, i) => {
         const first = gi === 0 && i === 0;
-        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + noteCell(r) + '</tr>';
+        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r) + noteCell(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + '</tr>';
       }));
     }
   } else {
@@ -750,7 +750,7 @@ function renderSheet() {
       return (nx != null && ny != null ? nx - ny : String(x).localeCompare(String(y), 'ar')) * sortDir;
     };
     const flat = days.flatMap(d => d.groups.flatMap(g => g.rows)).sort((a, b) => cmp(a, b) || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    for (const r of flat) html += '<tr>' + dateCells(r.date, 1) + rowCells(r) + groupCells(r._g, 1) + noteCell(r) + '</tr>';
+    for (const r of flat) html += '<tr>' + dateCells(r.date, 1) + rowCells(r) + noteCell(r) + groupCells(r._g, 1) + '</tr>';
   }
   $('sheet').innerHTML = html || `<tr><td colspan="${cols.length}" class="empty">لسا ما في سجلات</td></tr>`;
 }
