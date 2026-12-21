@@ -474,6 +474,13 @@ async function loadWorkers() {
 }
 $('wkOpen').onclick = async () => { $('wkMsg').textContent = ''; $('wkName').value = ''; $('wkDlg').showModal(); try { await loadWorkers(); } catch (err) { $('wkMsg').textContent = err.message; } };
 $('wkClose').onclick = () => $('wkDlg').close();
+// الضغط برّا النافذة بيسكّرها (لازم الضغطة تبلش وتخلص برّا)
+for (const d of document.querySelectorAll('dialog')) {
+  let outside = false;
+  const out = e => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+  d.addEventListener('mousedown', e => { outside = out(e); });
+  d.addEventListener('click', e => { if (outside && out(e)) d.close(); outside = false; });
+}
 $('wkDlg').addEventListener('close', () => suggest());
 $('wkList').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
