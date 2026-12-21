@@ -58,6 +58,8 @@ input[type=text],input[type=date],input[type=time],input[type=number],select,tex
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;border-top:4px solid var(--band)}
 .kpis span{font-size:13px;color:var(--soft);display:block}
 .kpis strong{font-size:24px;display:block}
+.kpis .kfg{border-top-color:#2e7d4f}.kpis .kfg strong{color:#2e7d4f}
+.kpis .kwp{border-top-color:#c98a00}.kpis .kwp strong{color:#9a6a00}
 .kpis small{font-size:12px;color:var(--soft)}
 .tw{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -243,8 +245,9 @@ const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربع�
 const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const dname = d => { const [y, m, dd] = d.split('-').map(Number); return `${DAYS[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]} ${dd}/${m}/${y}`; };
 const shift = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-// تحت «الكمية المنتجة»: كم منها جاهز (FG) وكم نصف مصنع (WP)
-const qtySplit = t => `<small>FG جاهز ${fmt(t.qty_fg)} · WP نصف مصنع ${fmt(t.qty_wp)}${t.qty_none ? ` · بدون حالة ${fmt(t.qty_none)}` : ''}</small>`;
+// الكمية المنتجة بصندوقين: FG جاهز و WP نصف مصنع
+const qtyBoxes = t => `<div class="kfg"><span>FG · جاهز</span><strong>${fmt(t.qty_fg)}</strong><small>المجموع ${fmt(t.quantity)}</small></div>
+    <div class="kwp"><span>WP · نصف مصنع</span><strong>${fmt(t.qty_wp)}</strong>${t.qty_none ? `<small>بدون حالة ${fmt(t.qty_none)}</small>` : ''}</div>`;
 const STATUS = { open: 'مفتوح للإدخال', submitted: 'بانتظار الاعتماد', approved: 'معتمد' };
 const toast = t => { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = 'none'), 2800); };
 
@@ -336,7 +339,7 @@ function renderDay() {
       <select id="mvTo" style="width:auto">${sections.filter(s => s.id !== sec).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
       <button type="button" class="btn ghost sm" id="mvGo" style="min-height:44px">نقل اليوم</button></div>` : ''}`;
   $('kpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div>
-    <div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong>${qtySplit(t)}</div>
+    ${qtyBoxes(t)}
     <div><span>ساعات العمل الفعلية</span><strong dir="ltr" style="text-align:end">${hm(t.run_min)}</strong>${t.downtime_min ? `<small>توقف ${hm(t.downtime_min)}</small>` : ''}</div>
     <div><span>مجموع التالف</span><strong>${fmt(t.waste_total)}</strong><small>تشغيلي ${fmt(t.waste_operational)} · خارجي ${fmt(t.waste_external)}</small></div>
     <div><span>نسبة التالف</span><strong>${fmt(t.waste_pct)}%</strong><small>من (المنتج + التالف)</small></div>`;
@@ -503,9 +506,9 @@ async function loadSum() {
   $('exp').href = 'api/daily/export.xlsx?' + q;
   let s;
   try { s = await api('daily/summary?' + q); } catch (err) { $('sum').innerHTML = `<div class="empty">${esc(err.message)}</div>`; return; }
-  $('sInfo').textContent = `${secName()} · ${s.days.total} يوم مسجّل، منهم ${s.days.approved} معتمد`;
+  $('sInfo').textContent = `${secName()} · ${s.days.total} يوم مسجّل`;
   const t = s.totals;
-  $('sKpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div><div><span>الكمية المنتجة</span><strong>${fmt(t.quantity)}</strong>${qtySplit(t)}</div>
+  $('sKpis').innerHTML = `<div><span>عدد العمليات</span><strong>${fmt(t.operations)}</strong></div>${qtyBoxes(t)}
     <div><span>ساعات العمل الفعلية</span><strong dir="ltr" style="text-align:end">${hm(t.run_min)}</strong></div>
     <div><span>مجموع التالف</span><strong>${fmt(t.waste_total)}</strong><small>تشغيلي ${fmt(t.waste_operational)} · خارجي ${fmt(t.waste_external)}</small></div>
     <div><span>نسبة التالف</span><strong>${fmt(t.waste_pct)}%</strong></div>`;
