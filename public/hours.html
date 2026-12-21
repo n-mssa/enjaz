@@ -81,6 +81,12 @@ select{width:100%;border:2px solid var(--line);background:#fff;border-radius:12p
 .wl li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .wl li span{flex:1}.wl li small{color:var(--soft);font-size:13px}
 .wl li.off span{color:var(--soft);text-decoration:line-through}
+.wl li{flex-wrap:wrap}
+.wl .sch{flex-basis:100%;background:#f6f8f8;border-radius:10px;padding:8px 10px;margin-top:4px}
+.wl .sch .d{display:grid;grid-template-columns:72px auto 1fr 1fr;gap:6px;align-items:center;margin-bottom:4px;font-size:14px}
+.wl .sch input[type=time]{min-height:34px;font-size:14px;padding:2px 6px}
+.wl .sch .d.off input[type=time]{visibility:hidden}
+.wl .tag{font-size:12px;color:var(--acc)}
 .wl button{border:2px solid var(--line);background:#fff;border-radius:10px;padding:4px 10px;font:inherit;font-size:14px;cursor:pointer}
 .tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -469,7 +475,9 @@ $('people').addEventListener('change', e => {
 // قائمة العاملات (للمدير)
 async function loadWorkers() {
   const { rows } = await api('api/hours/workers');
-  $('wkList').innerHTML = rows.map(w => `<li class="${w.active ? '' : 'off'}"><span>${esc(w.name)}</span><small>${w.used ? w.used + ' سطر' : ''}</small>
+  wkRows = rows;
+  $('wkList').innerHTML = rows.map(w => `<li class="${w.active ? '' : 'off'}" data-w="${w.id}"><span>${esc(w.name)}${w.custom ? ' <small class="tag">دوام خاص</small>' : ''}</span><small>${w.used ? w.used + ' سطر' : ''}</small>
+    <button type="button" data-sch="${w.id}">الدوام</button>
     <button type="button" data-id="${w.id}" data-on="${w.active ? 0 : 1}">${w.active ? 'إخفاء' : 'رجّعها'}</button></li>`).join('');
 }
 $('wkOpen').onclick = async () => { $('wkMsg').textContent = ''; $('wkName').value = ''; $('wkDlg').showModal(); try { await loadWorkers(); } catch (err) { $('wkMsg').textContent = err.message; } };
@@ -482,8 +490,31 @@ for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', e => { if (outside && out(e)) d.close(); outside = false; });
 }
 $('wkDlg').addEventListener('close', () => suggest());
+// الدوام الرسمي لكل اسم (لحساب الساعات الإضافية). الافتراضي: الأحد-الخميس 8-5، السبت 8:30-2، الجمعة عطلة
+let wkRows = [];
+const SCH_ORDER = [6, 0, 1, 2, 3, 4, 5]; // من السبت للجمعة
+function openSchedule(li, w) {
+  li.querySelector('.sch')?.remove();
+  const box = document.createElement('div'); box.className = 'sch';
+  box.innerHTML = SCH_ORDER.map(d => { const v = w.schedule[d];
+    return `<div class="d${v ? '' : ' off'}" data-d="${d}"><b>${DAYS[d]}</b><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" ${v ? 'checked' : ''}> دوام</label>
+      <input type="time" data-f value="${v ? v[0] : '08:00'}"><input type="time" data-t value="${v ? v[1] : '17:00'}"></div>`; }).join('')
+    + `<div style="display:flex;gap:6px;margin-top:6px"><button type="button" data-schsave>حفظ الدوام</button>${w.custom ? '<button type="button" data-schreset>رجّعه للافتراضي</button>' : ''}<button type="button" data-schx>إلغاء</button></div>`;
+  li.appendChild(box);
+  box.addEventListener('change', e => { const cb = e.target.closest('input[type=checkbox]'); if (cb) cb.closest('.d').classList.toggle('off', !cb.checked); });
+}
 $('wkList').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
+  const li = b.closest('li'), w = wkRows.find(x => x.id === +li?.dataset.w);
+  if (b.dataset.sch) return li.querySelector('.sch') ? li.querySelector('.sch').remove() : openSchedule(li, w);
+  if (b.hasAttribute('data-schx')) return li.querySelector('.sch').remove();
+  if (b.hasAttribute('data-schsave') || b.hasAttribute('data-schreset')) {
+    const body = b.hasAttribute('data-schreset') ? { reset: true }
+      : { schedule: Object.fromEntries([...li.querySelectorAll('.sch .d')].map(r => [r.dataset.d, r.querySelector('input[type=checkbox]').checked ? [r.querySelector('[data-f]').value, r.querySelector('[data-t]').value] : null])) };
+    try { await api('api/hours/workers/' + w.id, { method: 'PUT', body: JSON.stringify(body) }); $('wkMsg').className = 'msg good'; $('wkMsg').textContent = '✓ انحفظ دوام ' + w.name; await loadWorkers(); }
+    catch (err) { $('wkMsg').className = 'msg bad'; $('wkMsg').textContent = err.message; }
+    return;
+  }
   try { await api('api/hours/workers/' + b.dataset.id, { method: 'PUT', body: JSON.stringify({ active: b.dataset.on === '1' }) }); await loadWorkers(); }
   catch (err) { $('wkMsg').textContent = err.message; }
 };
@@ -689,7 +720,7 @@ $('sheetHead').onclick = e => {
 };
 function renderSheet() {
   const { rows, an } = sheet;
-  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []), 'الملاحظات',
+  const cols = ['التاريخ', 'اليوم', 'الاسم', 'عدد ساعات العمل', 'منها إضافي', 'الكمية المنتجة', 'معدل الانتاج / عامل', ...(an ? ['معدل الفرد', 'مقارنة بمعدل اليوم'] : []), 'الملاحظات',
     'عدد العمال', 'مجموع الانتاج', ...(an ? ['معدل الفرد اليوم', 'معدل المنتج بالمرات السابقة'] : []), 'رقم أمر العمل', 'اسم الزبون', 'وصف المنتج', 'تفاصيل المنتج'];
   $('sheetHead').innerHTML = '<tr>' + cols.map(c => `<th data-c="${c}" title="اضغطي للترتيب"${c === sortCol ? ' class="sorted"' : ''}>${c}${c === sortCol ? `<i>${sortDir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('') + '</tr>';
   // تجميع: يوم ← أمر عمل ← صفوف
@@ -713,7 +744,7 @@ function renderSheet() {
     const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
       : `<td class="l">${esc(r.name)}</td>`;
     const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
-    return nameCell + `<td>${hm(r.minutes)}</td><td>${r.qty ?? ''}</td><td>${r._rate}</td>` + extra;
+    return nameCell + `<td>${hm(r.minutes)}</td><td title="برّا الدوام الرسمي"${r.ot > 0 ? ' style="color:var(--acc);font-weight:500"' : ''}>${r.ot ? hm(r.ot) : r.ot === 0 ? '—' : ''}</td><td>${r.qty ?? ''}</td><td>${r._rate}</td>` + extra;
   };
   // الملاحظات: لكل سطر (لكل عاملة)
   const noteCell = r => canColor ? `<td class="l detc notec" data-id="${r.id}" title="اضغطي لتعديل الملاحظة" style="white-space:pre-line">${esc(r.note)}${r.note ? '' : '<small>+ ملاحظة</small>'}</td>`
@@ -744,7 +775,7 @@ function renderSheet() {
     // ترتيب حسب عمود ثاني: كل سطر لحاله بكل معلوماته
     const num = x => (x === '' || x == null || Number.isNaN(+x) ? null : +x);
     const get = {
-      'اليوم': r => (new Date(r.date + 'T00:00:00Z').getUTCDay() + 1) % 7, 'الاسم': r => r.name, 'عدد ساعات العمل': r => r.minutes,
+      'اليوم': r => (new Date(r.date + 'T00:00:00Z').getUTCDay() + 1) % 7, 'الاسم': r => r.name, 'عدد ساعات العمل': r => r.minutes, 'منها إضافي': r => r.ot,
       'الكمية المنتجة': r => r.qty, 'معدل الانتاج / عامل': r => r._rate, 'معدل الفرد': r => r._k?.per_person, 'مقارنة بمعدل اليوم': r => r._k?.diff,
       'عدد العمال': r => r._g.rows.length, 'مجموع الانتاج': r => r._g.sum, 'معدل الفرد اليوم': r => r._g.gs?.day_avg,
       'معدل المنتج بالمرات السابقة': r => r._g.gs?.change, 'رقم أمر العمل': r => r.work_order, 'اسم الزبون': r => r._g.last.customer,
