@@ -394,6 +394,23 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     if (s === 'approved') bad(409, 'هاد اليوم معتمد وما بيتعدّل. اطلب من المعتمد يرجّعه للتعديل');
   };
   // يوم زيادة سماح: السيرفر ممكن يكون على توقيت غير توقيت عمّان
+  // اعتماد تلقائي: كل يوم خلص (قبل اليوم بتوقيت عمّان) بيصير معتمد لحاله، فما في داعي لزر «إرسال للاعتماد».
+  // اليوم اللي المعتمد رجّعه للتعديل (إله سبب إرجاع) ما بينعتمد لحاله: بينبعت ويعتمد باليد زي قبل.
+  let lastAuto = 0;
+  const autoApprove = async (force = false) => {
+    if (!force && Date.now() - lastAuto < 5 * 60 * 1000) return;
+    lastAuto = Date.now();
+    const today = ammanDate();
+    await pool.query(`INSERT IGNORE INTO daily_days (work_date, section_id)
+      SELECT DISTINCT work_date, section_id FROM daily_entries WHERE work_date < ?`, [today]);
+    const [x] = await pool.query(`UPDATE daily_days SET status='approved', approved_at=NOW(), approved_by=NULL
+      WHERE work_date < ? AND (status='submitted' OR (status='open' AND return_note IS NULL))
+        AND EXISTS (SELECT 1 FROM daily_entries e WHERE e.work_date=daily_days.work_date AND e.section_id=daily_days.section_id)`, [today]);
+    if (x.affectedRows) console.log(`✓ اعتماد تلقائي: ${x.affectedRows} يوم`);
+  };
+  autoApprove(true).catch(e => console.error('اعتماد تلقائي:', e.message));
+  app.use('/api/daily', (req, res, next) => { autoApprove().then(() => next(), next); });
+
   const parseDate = d => { if (!isDate(d) || Date.parse(d + 'T00:00:00Z') > Date.parse(localDate() + 'T00:00:00Z') + 864e5) bad(400, 'التاريخ مش صحيح'); return d; };
 
   const ROW_SQL = `SELECT o.id, DATE_FORMAT(o.work_date,'%Y-%m-%d') work_date, o.section_id, ${COLS.map(k => 'o.' + k).join(', ')},
@@ -409,7 +426,8 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
       date, section_id: sec, day, rows, totals: totalsOf(rows),
       can: {
         edit: perms.has(u, 'daily_edit') && day.status === 'open',
-        submit: perms.has(u, 'daily_edit') && day.status === 'open' && rows.length > 0,
+        // الإرسال بس لليوم اللي رجع للتعديل. باقي الأيام بتنعتمد لحالها آخر اليوم
+        submit: perms.has(u, 'daily_edit') && day.status === 'open' && !!day.return_note && rows.length > 0,
         approve: perms.has(u, 'daily_approve') && day.status === 'submitted',
         reopen: perms.has(u, 'daily_approve') && day.status !== 'open',
       },

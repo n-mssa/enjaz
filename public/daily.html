@@ -328,7 +328,8 @@ function renderDay() {
   $('status').innerHTML = `<div class="status"><div>
       <div><span style="color:var(--soft);font-size:14px">${esc(secName())} · ${dname(date)} · </span><span class="badge ${day.status}">${STATUS[day.status]}</span></div>
       ${day.status !== 'open' && day.submitted_by_name ? `<small style="color:var(--soft)">بعته ${esc(day.submitted_by_name)}</small>` : ''}
-      ${day.status === 'approved' && day.approved_by_name ? `<small style="color:var(--ok)"> · اعتمده ${esc(day.approved_by_name)}</small>` : ''}</div>
+      ${day.status === 'approved' ? `<small style="color:var(--ok)"> · ${day.approved_by_name ? 'اعتمده ' + esc(day.approved_by_name) : 'انعتمد تلقائياً'}</small>` : ''}
+      ${day.status === 'open' && !day.return_note ? `<small style="color:var(--soft)"> · بينعتمد لحاله بعد نص الليل</small>` : ''}</div>
     <div class="att"><div><label for="aP">الحضور</label><input type="text" id="aP" inputmode="numeric" value="${day.present ?? ''}" ${c.edit ? '' : 'disabled'}></div>
       <div><label for="aA">الغياب</label><input type="text" id="aA" inputmode="numeric" value="${day.absent ?? ''}" ${c.edit ? '' : 'disabled'}></div>
       ${c.edit ? '<button type="button" class="btn ghost sm" id="aSave" style="min-height:44px">حفظ الحضور</button>' : ''}</div></div>
