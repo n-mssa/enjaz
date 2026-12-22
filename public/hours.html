@@ -72,6 +72,7 @@ td small{display:block;color:var(--soft);font-size:13px}
 .step button{width:52px;height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:26px;font-weight:500;flex:none;cursor:pointer}
 .step output{min-width:48px;text-align:center;font-size:26px;font-weight:500}
 .people{display:grid;gap:8px}
+#qtyF.teamq{background:#eef5f8;border:2px solid var(--band);border-radius:12px;padding:10px 12px}
 .person{display:flex;align-items:center;gap:8px}
 .person span{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accBg);color:var(--acc);display:grid;place-items:center;font-size:14px;font-weight:500}
 select{width:100%;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;font:inherit;font-size:19px;min-height:52px;color:inherit}
@@ -196,10 +197,10 @@ td.detc small{color:var(--acc);display:block}
         <label class="tick"><input type="checkbox" id="prayer"><span>الصلاة</span><small>20 دقيقة</small></label>
         <label class="tick"><input type="checkbox" id="evening"><span>استراحة الساعة 5</span><small>10 دقايق</small></label>
         <div class="net"><span>عدد ساعات العمل</span><strong id="net">—</strong></div>
-        <div class="f"><label class="l" for="qty">الكمية المنتجة</label><input type="number" id="qty" inputmode="numeric" min="0" step="any"></div>
         <div class="f"><label class="l" for="note">ملاحظات <small class="det">(اختياري)</small></label><textarea id="note" rows="2" maxlength="500"></textarea></div>
         <div id="extra"></div>
         </div>
+        <div class="f" id="qtyF"><label class="l" for="qty" id="qtyL">الكمية المنتجة</label><input type="number" id="qty" inputmode="numeric" min="0" step="any"></div>
         <button class="save" id="save">حفظ</button>
         <div class="msg" id="msg" role="status"></div>
       </div>
@@ -408,7 +409,7 @@ const firstVals = () => ({ from: $('from').value, to: $('to').value, lunch: $('l
   qty: $('qty').value, note: $('note').value });
 function vals(i) {
   if (i === 0) return firstVals();
-  const prev = vals(i - 1), x = extras[i - 1], out = { qty: x.v.qty ?? '', note: x.v.note ?? '' };
+  const prev = vals(i - 1), x = extras[i - 1], out = { note: x.v.note ?? '' };
   for (const k of FOLLOW) out[k] = x.touched.has(k) ? x.v[k] : prev[k];
   if (!x.touched.has('evening')) out.evening = covers5(out.from, out.to); // استراحة 5: حسب وقتها هي، إلا إذا غيّرتيها باليد
   return out;
@@ -421,6 +422,9 @@ function drawExtras() {
   const split = picked.length > 1;
   $('slots').classList.toggle('split', split);
   $('who1').textContent = whoTxt(0);
+  // الكمية وحدة للمجموعة كلها (مش لكل فرد)
+  $('qtyF').classList.toggle('teamq', split);
+  $('qtyL').innerHTML = split ? `الكمية المنتجة <small class="det">(للمجموعة كلها، ${picked.length} أفراد)</small>` : 'الكمية المنتجة';
   $('extra').innerHTML = !split ? '' : extras.map((x, j) => {
     const i = j + 1, v = vals(i);
     const tick = (k, t, m) => `<label class="tick"><input type="checkbox" data-k="${k}"${v[k] ? ' checked' : ''}><span>${t}</span><small>${m}</small></label>`;
@@ -430,7 +434,6 @@ function drawExtras() {
         <div><label class="l">لحد الساعة</label><input type="time" data-k="to" value="${esc(v.to)}" required></div></div>
       ${tick('lunch', 'استراحة الغدا', '30 دقيقة')}${tick('prayer', 'الصلاة', '20 دقيقة')}${tick('evening', 'استراحة الساعة 5', '10 دقايق')}
       <div class="net"><span>عدد ساعات العمل</span><strong data-net>${netTxt(netOf(v))}</strong></div>
-      <div class="f"><label class="l">الكمية المنتجة</label><input type="number" data-k="qty" inputmode="numeric" min="0" step="any" value="${esc(v.qty)}"></div>
       <div class="f"><label class="l">ملاحظات <small class="det">(اختياري)</small></label><textarea data-k="note" rows="2" maxlength="500">${esc(v.note)}</textarea></div></div>`;
   }).join('');
 }
@@ -587,7 +590,7 @@ $('form').onsubmit = async e => {
   if (picked.some(x => !x)) { $('people').querySelector('select:invalid, select')?.focus(); return say(picked.length > 1 ? 'اختاري اسم لكل فرد' : 'اختاري الاسم', true); }
   if (n === -1) return say('وقت النهاية لازم يكون بعد وقت البداية', true);
   if (n !== null && n <= 0) return say('الاستراحات أكثر من وقت الشغل', true);
-  const people = picked.map((name, i) => { const v = vals(i); return { name, start: v.from, end: v.to, lunch: v.lunch, prayer: v.prayer, evening: v.evening, qty: v.qty, note: v.note, net: netOf(v) }; });
+  const people = picked.map((name, i) => { const v = vals(i); return { name, start: v.from, end: v.to, lunch: v.lunch, prayer: v.prayer, evening: v.evening, note: v.note, net: netOf(v) }; });
   for (const p of people.slice(1)) {
     if (p.net === null) return say(`${p.name}: اكتبي من الساعة ولحد الساعة`, true);
     if (p.net === -1) return say(`${p.name}: وقت النهاية لازم يكون بعد وقت البداية`, true);
@@ -740,6 +743,11 @@ function renderSheet() {
     g.last = g.rows[g.rows.length - 1]; g.sum = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
     g.gs = an && an.groups[d.date + '|' + g.wo];
     for (const r of g.rows) { r._g = g; r._k = an && an.rows[r.id]; r._rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : ''; }
+    // مجموعة بكمية وحدة: المعدل = كمية المجموعة ÷ مجموع ساعاتهم، لكل أفرادها
+    for (const r of g.rows) if (r.team) {
+      const tm = g.rows.filter(x => x.team === r.team), q = tm.reduce((s, x) => s + (x.qty || 0), 0), h = tm.reduce((s, x) => s + x.minutes, 0) / 60;
+      r._team = { n: tm.length, lead: r.id === r.team }; r._rate = q && h ? Math.round(q / h * 10) / 10 : '';
+    }
   }
   const dateCells = (date, span) => { const [y, m, dd] = date.split('-'); const rs = span > 1 ? ` rowspan="${span}"` : '';
     return `<td${rs}>${+dd}/${+m}/${y}</td><td${rs}>${DAYS[new Date(date + 'T00:00:00Z').getUTCDay()]}</td>`; };
@@ -748,7 +756,7 @@ function renderSheet() {
     const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
       : `<td class="l">${esc(r.name)}</td>`;
     const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
-    return nameCell + `<td>${hm(r.minutes)}</td><td title="برّا الدوام الرسمي"${r.ot > 0 ? ' style="color:var(--acc);font-weight:500"' : ''}>${r.ot ? hm(r.ot) : r.ot === 0 ? '—' : ''}</td><td>${r.qty ?? ''}</td><td>${r._rate}</td>` + extra;
+    return nameCell + `<td>${hm(r.minutes)}</td><td title="برّا الدوام الرسمي"${r.ot > 0 ? ' style="color:var(--acc);font-weight:500"' : ''}>${r.ot ? hm(r.ot) : r.ot === 0 ? '—' : ''}</td><td>${!r._team ? r.qty ?? '' : r._team.lead ? `${r.qty ?? ''}<small>للمجموعة (${r._team.n})</small>` : '<small>ضمن المجموعة</small>'}</td><td>${r._rate}</td>` + extra;
   };
   // الملاحظات: لكل سطر (لكل اسم)
   const noteCell = r => canColor ? `<td class="l detc notec" data-id="${r.id}" title="اضغطي لتعديل الملاحظة" style="white-space:pre-line">${esc(r.note)}${r.note ? '' : '<small>+ ملاحظة</small>'}</td>`
