@@ -103,6 +103,9 @@ select{width:100%;border:2px solid var(--line);background:#fff;border-radius:12p
 td.detc{cursor:pointer;text-decoration:underline dotted var(--soft);text-underline-offset:4px}
 td.detc:hover{background:var(--accBg)}
 td.detc small{color:var(--acc);display:block}
+td.teamnotes .notec{cursor:pointer;text-decoration:underline dotted var(--soft);text-underline-offset:4px;padding:2px 0}
+td.teamnotes .notec:hover{background:var(--accBg)}
+td.teamnotes small{color:var(--acc)}
 #edDlg{border:none;border-radius:16px;padding:16px;max-width:520px;width:calc(100% - 24px)}
 #edDlg::backdrop{background:rgba(0,0,0,.35)}
 #edDlg .lb{font-weight:500;font-size:15px;margin:10px 0 4px}
@@ -770,6 +773,21 @@ function renderSheet() {
     if (merge && r._span) return `<td rowspan="${r._span}" class="teamc">${r._team.q}<small>للمجموعة (${r._team.n})</small></td><td rowspan="${r._span}" class="teamc">${r._rate}</td>`;
     return `<td>${r._team.lead ? `${r._team.q}<small>للمجموعة (${r._team.n})</small>` : '<small>ضمن المجموعة</small>'}</td><td>${r._rate}</td>`;
   };
+  // مجموعة بكمية وحدة: سطر واحد بالأسماء مع بعض (زي «رؤى+اريج»)، وكل وحدة بوقتها وملاحظتها جوّا السطر
+  const teamRow = ms => {
+    const lead = ms[0], k = lead._k, q = lead._team.q, n = ms.length;
+    const mins = ms.reduce((t, x) => t + x.minutes, 0), per = q && mins ? Math.round(q / (mins / 60) * 100) / 100 : '';
+    const same = f => ms.every(x => f(x) === f(lead));
+    const each = (f, fmt) => same(f) ? fmt(lead) : ms.map(x => `<small style="display:block;white-space:nowrap">${esc(x.name)} ${fmt(x)}</small>`).join('');
+    const otTxt = x => (x.ot ? hm(x.ot) : x.ot === 0 ? '—' : '');
+    const nameCell = `<td class="l"${k ? ` style="background:${shade(k.diff)}"` : ''}>${ms.map(x => esc(x.name)).join('+')}<small>${n} أشخاص</small></td>`;
+    const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
+    const notes = ms.map(x => canColor
+      ? `<div class="notec" data-id="${x.id}" title="اضغطي لتعديل ملاحظة ${esc(x.name)}">${x.note ? `<b>${esc(x.name)}:</b> ${esc(x.note)}` : `<small>+ ملاحظة ${esc(x.name)}</small>`}</div>`
+      : x.note ? `<div><b>${esc(x.name)}:</b> ${esc(x.note)}</div>` : '').join('');
+    return nameCell + `<td>${each(x => x.minutes, x => hm(x.minutes))}</td><td title="برّا الدوام الرسمي"${ms.some(x => x.ot > 0) ? ' style="color:var(--acc);font-weight:500"' : ''}>${each(otTxt, otTxt)}</td>`
+      + `<td>${q}</td><td>${per === '' ? '' : Math.round(per * n * 10) / 10}</td>` + extra + `<td class="l teamnotes" style="white-space:pre-line">${notes}</td>`;
+  };
   // الملاحظات: لكل سطر (لكل اسم)
   const noteCell = r => canColor ? `<td class="l detc notec" data-id="${r.id}" title="اضغطي لتعديل الملاحظة" style="white-space:pre-line">${esc(r.note)}${r.note ? '' : '<small>+ ملاحظة</small>'}</td>`
     : `<td class="l" style="white-space:pre-line">${esc(r.note)}</td>`;
@@ -789,10 +807,12 @@ function renderSheet() {
   if (sortCol === 'التاريخ') {
     days.sort((a, b) => (a.date < b.date ? -1 : 1) * sortDir);
     for (const d of days) {
-      const n = d.groups.reduce((s, g) => s + g.rows.length, 0);
-      d.groups.forEach((g, gi) => g.rows.forEach((r, i) => {
+      // سطور العرض: المجموعة (إذا سطورها ورا بعض) سطر واحد
+      for (const g of d.groups) g.disp = g.rows.filter(r => !r._skip).map(r => (r._span ? g.rows.filter(x => x.team === r.team) : r));
+      const n = d.groups.reduce((s, g) => s + g.disp.length, 0);
+      d.groups.forEach((g, gi) => g.disp.forEach((r, i) => {
         const first = gi === 0 && i === 0;
-        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r, true) + noteCell(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + '</tr>';
+        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + (Array.isArray(r) ? teamRow(r) : rowCells(r, true) + noteCell(r)) + (i === 0 ? groupCells(g, g.disp.length) : '') + '</tr>';
       }));
     }
   } else {
@@ -827,7 +847,7 @@ function edSync() {
 // الضغط على «الملاحظات» بالجدول: تعديل ملاحظة هاد السطر (هاد الاسم)
 let ntAt = null;
 $('sheet').addEventListener('click', e => {
-  const td = e.target.closest('td.notec'); if (!td) return;
+  const td = e.target.closest('.notec'); if (!td) return;
   const r = sheet.rows.find(x => x.id === +td.dataset.id); if (!r) return;
   ntAt = r.id;
   const [y, m, dd] = r.date.split('-');
