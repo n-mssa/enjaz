@@ -742,21 +742,33 @@ function renderSheet() {
   for (const d of days) for (const g of d.groups) {
     g.last = g.rows[g.rows.length - 1]; g.sum = g.rows.reduce((s, r) => s + (r.qty || 0), 0);
     g.gs = an && an.groups[d.date + '|' + g.wo];
-    for (const r of g.rows) { r._g = g; r._k = an && an.rows[r.id]; r._rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : ''; }
+    for (const r of g.rows) { r._span = r._skip = undefined; r._g = g; r._k = an && an.rows[r.id]; r._rate = r.qty ? Math.round(r.qty / (r.minutes / 60) * 10) / 10 : ''; }
     // مجموعة بكمية وحدة: المعدل = كمية المجموعة ÷ مجموع ساعاتهم، لكل أفرادها
     for (const r of g.rows) if (r.team) {
       const tm = g.rows.filter(x => x.team === r.team), q = tm.reduce((s, x) => s + (x.qty || 0), 0), h = tm.reduce((s, x) => s + x.minutes, 0) / 60;
-      r._team = { n: tm.length, lead: r.id === r.team }; r._rate = q && h ? Math.round(q / h * 10) / 10 : '';
+      r._team = { n: tm.length, lead: r.id === r.team, q }; r._rate = q && h ? Math.round(q / h * 10) / 10 : '';
     }
+    // بالعرض حسب التاريخ: خانة الكمية والمعدل مدموجة لكل المجموعة (إذا سطورها ورا بعض)
+    g.rows.forEach((r, i) => {
+      if (!r._team?.lead) return;
+      const n = r._team.n;
+      if (g.rows.slice(i, i + n).every(x => x.team === r.team)) { r._span = n; g.rows.slice(i + 1, i + n).forEach(x => { x._skip = true; }); }
+    });
   }
   const dateCells = (date, span) => { const [y, m, dd] = date.split('-'); const rs = span > 1 ? ` rowspan="${span}"` : '';
     return `<td${rs}>${+dd}/${+m}/${y}</td><td${rs}>${DAYS[new Date(date + 'T00:00:00Z').getUTCDay()]}</td>`; };
-  const rowCells = r => {
+  const rowCells = (r, merge) => {
     const k = r._k;
     const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
       : `<td class="l">${esc(r.name)}</td>`;
     const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
-    return nameCell + `<td>${hm(r.minutes)}</td><td title="برّا الدوام الرسمي"${r.ot > 0 ? ' style="color:var(--acc);font-weight:500"' : ''}>${r.ot ? hm(r.ot) : r.ot === 0 ? '—' : ''}</td><td>${!r._team ? r.qty ?? '' : r._team.lead ? `${r.qty ?? ''}<small>للمجموعة (${r._team.n})</small>` : '<small>ضمن المجموعة</small>'}</td><td>${r._rate}</td>` + extra;
+    return nameCell + `<td>${hm(r.minutes)}</td><td title="برّا الدوام الرسمي"${r.ot > 0 ? ' style="color:var(--acc);font-weight:500"' : ''}>${r.ot ? hm(r.ot) : r.ot === 0 ? '—' : ''}</td>${qtyCells(r, merge)}` + extra;
+  };
+  const qtyCells = (r, merge) => {
+    if (!r._team) return `<td>${r.qty ?? ''}</td><td>${r._rate}</td>`;
+    if (merge && r._skip) return '';
+    if (merge && r._span) return `<td rowspan="${r._span}" class="teamc">${r._team.q}<small>للمجموعة (${r._team.n})</small></td><td rowspan="${r._span}" class="teamc">${r._rate}</td>`;
+    return `<td>${r._team.lead ? `${r._team.q}<small>للمجموعة (${r._team.n})</small>` : '<small>ضمن المجموعة</small>'}</td><td>${r._rate}</td>`;
   };
   // الملاحظات: لكل سطر (لكل اسم)
   const noteCell = r => canColor ? `<td class="l detc notec" data-id="${r.id}" title="اضغطي لتعديل الملاحظة" style="white-space:pre-line">${esc(r.note)}${r.note ? '' : '<small>+ ملاحظة</small>'}</td>`
@@ -780,7 +792,7 @@ function renderSheet() {
       const n = d.groups.reduce((s, g) => s + g.rows.length, 0);
       d.groups.forEach((g, gi) => g.rows.forEach((r, i) => {
         const first = gi === 0 && i === 0;
-        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r) + noteCell(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + '</tr>';
+        html += `<tr class="${first ? 'day' : ''}">` + (first ? dateCells(d.date, n) : '') + rowCells(r, true) + noteCell(r) + (i === 0 ? groupCells(g, g.rows.length) : '') + '</tr>';
       }));
     }
   } else {
