@@ -77,6 +77,13 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     if (c === 0) await pool.query(`ALTER TABLE work_hours ADD COLUMN ${col} ${def}`);
   }
 
+  // مجموعة: الأسماء اللي انحفظوا مع بعض بنفس الكمية. team = رقم أول سطر فيهم، والكمية على أول سطر بس
+  {
+    const [[{ c }]] = await pool.query(`SELECT COUNT(*) c FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='work_hours' AND COLUMN_NAME='team'`);
+    if (c === 0) await pool.query('ALTER TABLE work_hours ADD COLUMN team INT NULL');
+  }
+
   // ملاحظة لكل سطر (لكل اسم). قبل كانت الملاحظات لأمر العمل باليوم (work_hours_notes).
   // مرة وحدة بس: الملاحظات القديمة بتنتقل للسطور: «الاسم: الملاحظة» بتروح لسطر هاد الاسم، والباقي لأول سطر بالأمر.
   // جدول work_hours_notes بيضل زي ما هو (نسخة احتياط)، بس ما عاد ينقرا.
@@ -223,7 +230,7 @@ function clean(b, LISTS, workers) {
 
 const ROW_SQL = `SELECT id, DATE_FORMAT(work_date,'%Y-%m-%d') date, work_order, customer, product, name,
   TIME_FORMAT(start_time,'%H:%i') start, TIME_FORMAT(end_time,'%H:%i') end, lunch, prayer, evening, minutes, qty, imported,
-  unit, size, pieces, reinf, bottom, handle, details, note
+  unit, size, pieces, reinf, bottom, handle, details, note, team
   FROM work_hours`;
 const shape = r => ({ ...r, lunch: !!r.lunch, prayer: !!r.prayer, evening: !!r.evening, imported: !!r.imported,
   qty: r.qty == null ? null : Number(r.qty) });
@@ -318,15 +325,16 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
   }));
 
   // سطر وحد (اسم أو مجموعة «نور+صفا»)، أو people: [{name, start, end, lunch, prayer, evening, qty, note}]
-  // = كل اسم سطر لحالها بوقتها وكميتها وملاحظتها (نفس التاريخ وأمر العمل والمنتج). كله بينحفظ أو ولا اشي.
+  // = كل اسم سطر لحالها بوقتها وملاحظتها (نفس التاريخ وأمر العمل والمنتج)، والكمية وحدة للمجموعة كلها
+  // (بتنحفظ على أول سطر، والسطور مربوطة بـ team). كله بينحفظ أو ولا اشي.
   g('post', '', async (req, res) => {
     const b = req.body || {}, workers = await activeWorkers();
     const list = Array.isArray(b.people) && b.people.length ? b.people : [b];
     if (list.length > MAX_PEOPLE) return fail(res, 400, `أكثر إشي ${MAX_PEOPLE} أفراد`);
     if (list.length > 1 && new Set(list.map(p => s(p.name, 60))).size !== list.length) return fail(res, 400, 'نفس الاسم مختار مرتين');
     const recs = [];
-    for (const p of list) {
-      const r = clean(list === b.people ? { ...b, ...p, names: [p.name] } : b, LISTS, workers);
+    for (const [i, p] of list.entries()) {
+      const r = clean(list === b.people ? { ...b, ...p, names: [p.name], qty: i === 0 ? b.qty : null } : b, LISTS, workers);
       if (typeof r === 'string') return fail(res, 400, list.length > 1 && p.name ? `${s(p.name, 60)}: ${r}` : r);
       recs.push(r);
     }
@@ -334,6 +342,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     try {
       await conn.beginTransaction();
       for (const r of recs) ids.push((await conn.query('INSERT INTO work_hours SET ?', { ...r, user_id: req.user.id }))[0].insertId);
+      if (ids.length > 1) await conn.query('UPDATE work_hours SET team=? WHERE id IN (?)', [ids[0], ids]);
       await conn.commit();
     } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
     const [rows] = await pool.query(ROW_SQL + ' WHERE id IN (?) ORDER BY id', [ids]);
@@ -520,7 +529,15 @@ function weekOf(date) {
   return t.toISOString().slice(0, 10);
 }
 
+// المجموعة إلها كمية وحدة: بتتوزّع على أفرادها حسب ساعات كل وحدة (فكلهم بنفس المعدل)
+function spreadTeams(rows) {
+  const t = new Map();
+  for (const r of rows) if (r.team) { const x = t.get(r.team) || { qty: 0, min: 0 }; x.qty += r.qty || 0; x.min += r.minutes || 0; t.set(r.team, x); }
+  return rows.map(r => { const x = r.team && t.get(r.team); return x && x.min ? { ...r, qty: x.qty * (r.minutes || 0) / x.min } : r; });
+}
+
 function analyze(rows, { from = null, to = null } = {}) {
+  rows = spreadTeams(rows);
   // المعدل اللي بنقارن فيه كل اسم: معدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم
   // (مجموع الكمية ÷ مجموع ساعات الأشخاص). «+» بالاسم = أكثر من شخص.
   const usable = rows.filter(r => r.qty > 0 && r.minutes > 0);
