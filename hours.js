@@ -117,6 +117,31 @@ async function init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME }) {
     }
   }
 
+  // مرة وحدة بس: المجموعات القديمة (قبل الكمية المشتركة) كانت كل اسم سطر لحاله، وفي أسماء انحفظت بدون كمية
+  // لأن الكمية كانت مكتوبة مع غيرهم. الحفظة الوحدة معروفة: نفس المستخدم واليوم وأمر العمل، أرقام ورا بعض، وبنفس الثانية تقريباً.
+  // الحفظة اللي فيها اسم بدون كمية بتصير مجموعة (team)، والكميات بتنجمع. الحفظة اللي كل أسمائها إلهم كمية بتضل زي ما هي.
+  // الكميات نفسها ما بتتغيّر، فبنرجع عنها بـ UPDATE work_hours SET team=NULL.
+  {
+    const [m] = await pool.query("INSERT IGNORE INTO app_migrations (name) VALUES ('hours_old_groups')");
+    if (m.affectedRows) {
+      const [rows] = await pool.query(`SELECT id, user_id, DATE_FORMAT(work_date,'%Y-%m-%d') d, work_order, qty, UNIX_TIMESTAMP(created_at) t
+        FROM work_hours WHERE imported=0 AND team IS NULL AND user_id IS NOT NULL ORDER BY id`);
+      const saves = [];
+      for (const r of rows) {
+        const cur = saves[saves.length - 1], last = cur && cur[cur.length - 1];
+        if (last && r.id === last.id + 1 && r.user_id === last.user_id && r.d === last.d && r.work_order === last.work_order && Math.abs(r.t - last.t) <= 2) cur.push(r);
+        else saves.push([r]);
+      }
+      let n = 0;
+      for (const sv of saves) {
+        if (sv.length < 2 || !sv.some(r => r.qty == null || Number(r.qty) === 0)) continue;
+        await pool.query('UPDATE work_hours SET team=? WHERE id IN (?)', [sv[0].id, sv.map(r => r.id)]);
+        n++;
+      }
+      if (n) console.log(`✓ ${n} حفظة قديمة صارت مجموعات بكمية مشتركة`);
+    }
+  }
+
   // أول تشغيل بس: بنقل بيانات الشيت القديم (28/11 لحد 14/12) من hours-import.json
   const file = path.join(__dirname, 'hours-import.json');
   const [[{ n }]] = await pool.query('SELECT COUNT(*) n FROM work_hours');
