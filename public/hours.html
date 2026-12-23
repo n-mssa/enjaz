@@ -381,7 +381,7 @@ async function start() {
   for (const k of ['lunch', 'prayer', 'evening']) if (k in last) $(k).checked = last[k];
   SP = { ...(last.spec || {}) }; syncSpec();
   showNet(); load();
-  $('people').querySelector('select')?.focus();
+  $('people').querySelector('select')?.focus({ preventScroll: true }); // الصفحة بتفتح من فوق
 }
 
 // عدد الافراد: الافتراضي واحد. لكل فرد قائمة يختار منها اسم (ما في كتابة حرة، عشان ما يصير نفس الاسم بكذا شكل).
