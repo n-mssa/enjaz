@@ -146,7 +146,7 @@ async function load() {
     <div class="nm">${esc(p.name)}</div><div class="s">${p.score}%</div><div class="det">${days(p)}</div>${p.denied_min ? `<div class="det">${denied(p).slice(3)}</div>` : ''}${slip(p, i)}<div class="base"><b>${p.rank}</b></div></li>`;
   const rows = list => `<ul class="rows">${list.map(row).join('')}</ul>`;
   $('list').innerHTML = B.ranked.length ? `<ol class="podium">${B.ranked.slice(0, 3).map(stand).join('')}</ol>
-    <p class="note lead"><b>كل شهر في شهادات تقدير للمتميزات</b>100% يعني نفس معدل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. الترتيب للي داومت ${B.need} أيام على الأقل، من أصل ${B.workdays} يوم شغل مسجّل بهاد الشهر.</p>
+    <p class="note lead"><b>كل شهر في شهادات تقدير للمتميزات</b></p>
     <ul class="rows">${B.ranked.slice(3).map((p, i) => row(p, i + 3)).join('')}</ul>` : '<div class="card empty">ما في بيانات كافية بهاد الشهر</div>';
   $('rest').innerHTML = (B.excluded?.length ? `<h2>برّا المكافآت</h2><p class="note">${rules.join('، أو ')}</p>${rows(B.excluded)}` : '')
     + (B.unranked.length ? `<h2>${B.full ? 'أيام دوام قليلة، برّا الترتيب' : 'برّا الترتيب بهاد الشهر'}</h2>${rows(B.unranked)}` : '');
