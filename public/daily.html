@@ -114,11 +114,11 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
 <header><div class="top">
   <img src="logo_white.svg" alt="المصنع الوطني">
   <h1>التقرير اليومي</h1>
-  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
-  <a class="dl" id="toHours" hidden href="hours.html">ساعات العمل</a>
+  <a class="dl" id="back" data-nav hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="toHours" data-nav hidden href="hours.html">ساعات العمل</a>
   <button class="dl" id="secBtn" hidden>الأقسام</button>
   <button class="dl" id="machBtn" hidden>الماكينات</button>
-  <a class="dl" id="out" hidden href="#">خروج</a>
+  <a class="dl" id="out" data-nav hidden href="#">خروج</a>
 </div></header>
 
 <main>
@@ -233,6 +233,7 @@ td small,th small{display:block;color:var(--soft);font-size:12px;font-weight:300
 </div></div>
 <div class="toast" id="toast"></div>
 
+<script src="nav.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -262,7 +263,7 @@ async function api(url, opt = {}) {
   if (!r.ok) throw new Error(j.error || 'صار خطأ');
   return j;
 }
-function showLogin() { $('app').hidden = true; $('login').hidden = false; $('out').hidden = true; $('lu').focus(); }
+function showLogin() { Nav.hide(); $('app').hidden = true; $('login').hidden = false; $('out').hidden = true; $('lu').focus(); }
 $('login').onsubmit = async e => {
   e.preventDefault(); $('lmsg').textContent = '';
   try { await api('login', { method: 'POST', body: { username: $('lu').value, password: $('lp').value } }); $('lp').value = ''; start(); }
@@ -272,6 +273,7 @@ $('out').onclick = async e => { e.preventDefault(); await api('logout', { method
 
 async function start() {
   let j;
+  Nav.load();
   try { j = await api('daily/me'); } catch (err) { if (!$('login').hidden) return; if (/الماكينة/.test(err.message)) { location.href = 'machine.html'; return; } document.querySelector('main').innerHTML = `<div class="card empty">${esc(err.message)}</div>`; return; }
   me = j.user; today = j.today;
   api('daily/machines').then(l => { MACHINES = l; }).catch(() => {});

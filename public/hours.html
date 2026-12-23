@@ -143,12 +143,12 @@ td.detc small{color:var(--acc);display:block}
 <header><div class="top">
   <img src="logo_white.svg" alt="المصنع الوطني">
   <h1>ساعات العمل</h1>
-  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
-  <a class="dl" id="toDaily" hidden href="daily.html">التقرير اليومي</a>
-  <a class="dl" id="toHr" hidden href="hr.html">الموارد البشرية</a>
-  <a class="dl" id="toBoard" hidden href="board.html">لوحة الشهر</a>
+  <a class="dl" id="back" data-nav hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="toDaily" data-nav hidden href="daily.html">التقرير اليومي</a>
+  <a class="dl" id="toHr" data-nav hidden href="hr.html">الموارد البشرية</a>
+  <a class="dl" id="toBoard" data-nav hidden href="board.html">لوحة الشهر</a>
   <a class="dl" id="dl" hidden href="api/hours/export.xlsx">تنزيل الشيت</a>
-  <a class="dl" id="out" hidden href="#">خروج</a>
+  <a class="dl" id="out" data-nav hidden href="#">خروج</a>
 </div></header>
 
 <main>
@@ -277,6 +277,7 @@ td.detc small{color:var(--acc);display:block}
   <div class="msg" id="edMsg" aria-live="polite"></div>
   <div class="btns"><button type="button" class="go" id="edSave">حفظ</button><button type="button" id="edCancel">إلغاء</button></div>
 </dialog>
+<script src="nav.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const BREAKS = { lunch: 30, prayer: 20, evening: 10 };
@@ -347,7 +348,7 @@ function calc() {
 }
 function showNet() { const n = calc(); $('net').textContent = n === null ? '—' : n <= 0 ? '؟' : hm(n); if (typeof refreshFollow === 'function') refreshFollow(); }
 function say(t, bad) { $('msg').textContent = t; $('msg').className = 'msg ' + (bad ? 'bad' : 'good'); }
-function showLogin() { $('app').hidden = true; $('dl').hidden = true; $('out').hidden = true; $('login').hidden = false; $('lu').focus(); }
+function showLogin() { Nav.hide(); $('app').hidden = true; $('dl').hidden = true; $('out').hidden = true; $('login').hidden = false; $('lu').focus(); }
 
 $('login').onsubmit = async e => {
   e.preventDefault(); $('lmsg').textContent = '';
@@ -366,6 +367,7 @@ async function suggest() {
 }
 
 async function start() {
+  Nav.load();
   const j = await suggest();
   $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role === 'hours';
   if (j.role === 'machine') { $('back').href = 'machine.html'; $('back').textContent = 'نموذج القسم'; }
@@ -379,7 +381,7 @@ async function start() {
   for (const k of ['lunch', 'prayer', 'evening']) if (k in last) $(k).checked = last[k];
   SP = { ...(last.spec || {}) }; syncSpec();
   showNet(); load();
-  $('people').querySelector('select')?.focus();
+  $('people').querySelector('select')?.focus({ preventScroll: true }); // الصفحة بتفتح من فوق
 }
 
 // عدد الافراد: الافتراضي واحد. لكل فرد قائمة يختار منها اسم (ما في كتابة حرة، عشان ما يصير نفس الاسم بكذا شكل).

@@ -41,15 +41,13 @@ h1{margin:0;font-size:clamp(24px,5vw,34px);line-height:1.1;font-weight:500}
 .by{font-size:13px;color:var(--soft)}
 .lock{font-size:13px;color:var(--soft);white-space:nowrap}
 @media(max-width:600px){
-  /* الهيدر على الموبايل: الشعار جنب العنوان بس، والقائمة بعرض الشاشة كلها تحت */
+  /* الهيدر على الموبايل: الشعار جنب العنوان بس */
   header{padding-top:16px}
   .brand{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;width:100%}
   .brand>div{display:contents}
   .brand img{height:46px;grid-row:1/span 2;grid-column:1}
   .brand h1,.brand .sub{grid-column:2}
-  .brand .who,.brand .nav{grid-column:1/-1;justify-self:start}
-  .brand .nav{justify-self:stretch}
-  .nav button{flex:1 1 auto}
+  .brand .who{grid-column:1/-1;justify-self:start}
 }
 .btn{border:0;border-radius:14px;min-height:52px;padding:0 22px;font-weight:500;font-size:17px}
 .add{background:#de5e49;color:#fff}
@@ -119,8 +117,6 @@ textarea{min-height:84px;resize:vertical}
 /* الهيدر */
 header .top>*{animation:rise .6s ease-out backwards}
 header .row{animation-delay:.15s!important}
-.nav button{transition:background .2s,transform .15s}
-.nav button:hover{transform:translateY(-2px)}
 /* الكروت */
 .card{animation:rise .5s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i,0) * 55ms);transition:transform .2s,box-shadow .2s,border-color .2s}
 .card:hover{transform:translateY(-4px);box-shadow:0 14px 30px -12px #22303a40;border-color:var(--acc)}
@@ -175,9 +171,6 @@ header .row{animation-delay:.15s!important}
 .login h1{font-size:24px;color:var(--ink);text-align:center;margin:6px 0 8px}
 .login .btn{width:100%;margin-top:14px}
 .msg{color:var(--red);font-size:14px;min-height:20px;margin-top:8px;text-align:center}
-.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.nav button{background:#ffffff1f;border:0;color:#fff;border-radius:10px;min-height:40px;padding:0 14px;font-size:14px}
-.nav button[aria-current=true]{background:#fff;color:#2a3f49}
 .who{display:inline-flex;font-size:14px;background:#ffffff22;border-radius:999px;padding:4px 14px;margin-top:8px}
 input[type=password]{width:100%;border:2px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font-size:17px;min-height:52px}
 .ucard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
@@ -312,19 +305,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 <header><div class="top">
   <div class="brand"><img src="logo_white.svg" alt="المصنع الوطني"><div>
     <h1>عمليات قسم التجليد</h1><p class="sub" id="sub"></p>
-    <div class="who" id="who"></div>
-    <nav class="nav" id="nav">
-      <button data-v="ops" aria-current="true">العمليات</button>
-      <button data-v="stats" class="adm">التحليلات</button>
-      <button data-v="hours" class="hidden">ساعات العمل</button>
-      <button data-v="daily" class="hidden">التقرير اليومي</button>
-      <button data-v="hr" class="hidden">الموارد البشرية</button>
-      <button data-v="board" class="hidden">لوحة الشهر</button>
-      <button data-v="users" class="adm">المستخدمين</button>
-      <button data-v="audit" class="adm">سجل التغييرات</button>
-      <button data-v="pw">تغيير كلمة السر</button>
-      <button data-v="out">خروج</button>
-    </nav>
+    <div class="who" id="who" data-nav></div>
   </div></div>
   <div class="row" id="opsBtns"><a class="btn ghost adm" id="exp" href="api/export.xlsx" style="display:inline-flex;align-items:center;text-decoration:none;color:#fff">تنزيل الجدول</a><button class="btn add" id="addTop">+ إضافة عملية</button></div>
 </div></header>
@@ -429,6 +410,7 @@ input[type=password]{width:100%;border:2px solid var(--line);background:var(--ca
 <div class="toast" id="toast"></div>
 
 
+<script src="nav.js"></script>
 <script src="app.js"></script>
 <script src="stats.js"></script>
 </body>

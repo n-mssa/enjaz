@@ -31,7 +31,7 @@ async function api(path, opts = {}) {
 
 // ── الدخول ──
 function showLogin() {
-  me = null;
+  me = null; Nav.hide();
   $('vApp').classList.add('hidden'); $('vLogin').classList.remove('hidden');
   for (const o of document.querySelectorAll('.over')) o.classList.remove('on');
   setTimeout(() => $('lu').focus(), 50);
@@ -45,13 +45,8 @@ async function enterApp(user) {
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('who').textContent = me.full_name + ' · ' + (isAdmin() ? 'مدير النظام' : 'مشرف');
   for (const e of document.querySelectorAll('.adm')) e.classList.toggle('hidden', !isAdmin());
-  // أزرار الصفحات حسب الصلاحيات المعلّمة بصفحة المستخدمين
-  document.querySelector('#nav [data-v=hours]').classList.toggle('hidden', !can('hours_'));
-  document.querySelector('#nav [data-v=daily]').classList.toggle('hidden', !can('daily_'));
-  document.querySelector('#nav [data-v=hr]').classList.toggle('hidden', !can('hr'));
-  document.querySelector('#nav [data-v=board]').classList.toggle('hidden', !can('hr') && !can('board_'));
-  setView('ops');
-  await loadOps();
+  Nav.show(user);
+  route();
 }
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -64,26 +59,24 @@ $('loginForm').addEventListener('submit', async e => {
 // ── التنقل ──
 function setView(v) {
   view = v;
-  for (const b of $('nav').querySelectorAll('[data-v=ops],[data-v=users],[data-v=stats]')) b.setAttribute('aria-current', b.dataset.v === v);
   $('secOps').classList.toggle('hidden', v !== 'ops');
   $('secUsers').classList.toggle('hidden', v !== 'users');
   $('secStats').classList.toggle('hidden', v !== 'stats');
   $('opsBtns').classList.toggle('hidden', v !== 'ops');
   $('addFab').classList.toggle('hidden', v !== 'ops');
 }
-$('nav').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const v = b.dataset.v;
-  if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
-  if (v === 'hours') { location.href = 'hours.html'; return; }
-  if (v === 'daily') { location.href = 'daily.html'; return; }
-  if (v === 'hr') { location.href = 'hr.html'; return; }
-  if (v === 'board') { location.href = 'board.html'; return; }
-  if (v === 'audit') { location.href = 'audit.html'; return; }
-  if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
-  setView(v);
-  if (v === 'users') loadUsers(); else if (v === 'stats') window.loadStats?.(); else loadOps();
-});
+// القائمة الجانبية (nav.js) بتغيّر الرابط: #stats و#users و#pw، وبدون إشي = العمليات
+function route() {
+  if (!me) return;
+  const v = location.hash.slice(1);
+  if (v === 'pw') { // نافذة فوق الصفحة المفتوحة، فالرابط بيرجع لصفحتها
+    $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on');
+    location.replace(view === 'ops' ? '#' : '#' + view); return;
+  }
+  setView(isAdmin() && (v === 'users' || v === 'stats') ? v : 'ops');
+  if (view === 'users') loadUsers(); else if (view === 'stats') window.loadStats?.(); else loadOps();
+}
+window.addEventListener('hashchange', route);
 
 // ── العمليات ──
 async function loadOps() {

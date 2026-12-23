@@ -7,50 +7,92 @@
 <title>لوحة الشهر — المصنع الوطني</title>
 <link rel="icon" href="logo_ar.svg">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#4c7284">
+<meta name="theme-color" content="#0b1520">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
 <style>
-:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;--acc:#c4472f;--btn:#de5e49;--red:#b3261e;--ok:#2e7d4f;--green:#c5e0b4}
+/* لوحة الشهر: ثيم غامق لحالها. --acc و--band ألوان المصنع وبتستعملهم شهادة التقدير كمان */
+:root{color-scheme:dark;--bg:#0b1520;--card:#13212e;--ink:#eef4f6;--soft:#9db0ba;--line:#263846;--band:#4c7284;--acc:#c4472f;--btn:#de5e49;--red:#ff9c8c;--gold:#ffc23d;--teal:#3fd6b0}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.5 Alexandria,Tahoma,sans-serif}
-button,input,select{font:inherit;color:inherit}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 480px at 50% 170px,#1d3a48 0,transparent 70%) no-repeat,var(--bg);color:var(--ink);font:300 16px/1.5 Alexandria,Tahoma,sans-serif}
+button,input{font:inherit;color:inherit}
 button{cursor:pointer}
-b,strong,h1,h2,th{font-weight:500}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-header{background:var(--band);color:#fff;padding:12px max(3vw,12px)}
-.top{max-width:1100px;margin:auto;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+b,h1,h2,th{font-weight:500}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{padding:14px max(3vw,12px) 0}
+.top{max-width:900px;margin:auto;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
 .top img{height:42px}
 h1{margin:0;font-size:24px;line-height:1.2;flex:1;white-space:nowrap;min-width:max-content}
-h2{font-size:18px;margin:0 0 8px}
-.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;white-space:nowrap}
-main{max-width:1100px;margin:auto;padding:14px max(3vw,10px) 60px}
+h2{font-size:18px;margin:28px 0 8px}
+.dl{color:#fff;background:#ffffff1a;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;white-space:nowrap}
+main{max-width:900px;margin:auto;padding:16px max(3vw,10px) 60px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
-.bar label,.lb{display:block;font-size:13px;color:var(--soft)}
-input,select{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;min-height:44px;max-width:100%}
-.btn{border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;background:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:8px}
+input{border:1px solid #3a5061;background:#0f1b26;border-radius:10px;padding:6px 10px;min-height:44px;max-width:100%}
+.btn{border:1px solid #3a5061;border-radius:10px;min-height:44px;padding:0 16px;background:#1b2d3c}
+.btn:hover{background:#24394a}
 .btn.go{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:500}
-.btn.yes{background:var(--ok);border-color:var(--ok);color:#fff}
 .btn.no{border-color:var(--red);color:var(--red)}
-.btn:disabled{opacity:.55}
+.btn.slip{min-height:36px;padding:0 12px;font-size:13px;white-space:nowrap}
 .note{color:var(--soft);font-size:14px;margin:0 0 10px}
-.msg{min-height:24px;font-weight:400;color:var(--ok)}.msg.bad{color:var(--red)}
 .empty{text-align:center;color:var(--soft);padding:30px}
-main{max-width:760px}
-.r{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}
-.r .n{font-size:20px;font-weight:500;text-align:center;color:var(--soft)}
-.r.top3{border:2px solid var(--band)}.r.top3 .n{background:var(--band);color:#fff;border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
-.r .nm{font-weight:500}.r .s{font-size:22px;font-weight:500;direction:ltr}
-.r .det{font-size:14px;color:var(--soft)}
-.r .slip{grid-column:2/-1;justify-self:start;min-height:36px;font-size:14px}
+/* فوق: الشهر والعد التنازلي */
+.heads{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:26px}
+.head{border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.head.m{background:linear-gradient(200deg,#4a3a12,#16222c 65%);border-color:#6a5420}
+.head.c{background:linear-gradient(160deg,#12493f,#16222c 65%);border-color:#1f6456}
+.head label,.head .t{font-size:14px;color:#d5e0e4}
+.head strong{display:block;font-size:20px;font-weight:500;color:var(--gold)}
+.clock{display:flex;gap:6px;direction:ltr}
+.clock span{background:#0b1520aa;border-radius:8px;min-width:46px;padding:4px 6px;text-align:center;font-size:18px;font-weight:500;line-height:1.2;font-variant-numeric:tabular-nums}
+.clock small{display:block;font-size:11px;font-weight:300;color:var(--soft)}
+/* المنصة: الأول بالنص */
+.podium{list-style:none;margin:0 auto 22px;padding:0;max-width:680px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:end}
+.p{--c:var(--teal);--h:92px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.p1{--c:var(--gold);--h:140px;order:2}.p2{order:1}.p3{order:3;--h:66px}
+.ava{width:76px;height:76px;display:grid;place-items:center;font-size:30px;font-weight:500;color:#0b1520;background:linear-gradient(160deg,#fff8,transparent 60%),var(--c);clip-path:polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)}
+.p1 .ava{width:96px;height:96px;font-size:38px}
+.glow{filter:drop-shadow(0 0 14px color-mix(in srgb,var(--c) 55%,transparent))}
+.crown{width:38px;fill:var(--gold);display:block;margin:0 auto 4px}
+.p .nm{font-weight:500;margin-top:10px;line-height:1.35;overflow-wrap:anywhere}
+.p .s{color:var(--c);font-size:22px;font-weight:500;direction:ltr}
+.p1 .s{font-size:28px}
+.p .det{font-size:13px;color:var(--soft)}
+.p .slip{margin-top:6px}
+.base{position:relative;width:100%;height:var(--h);margin-top:26px;background:linear-gradient(color-mix(in srgb,var(--c) 58%,#0b1520),transparent)}
+.base::before{content:"";position:absolute;inset-inline:0;top:-15px;height:30px;border-radius:50%;background:radial-gradient(color-mix(in srgb,var(--c) 80%,#fff),color-mix(in srgb,var(--c) 72%,#0b1520));box-shadow:0 0 34px color-mix(in srgb,var(--c) 40%,transparent)}
+.base b{position:absolute;top:26px;left:50%;transform:translateX(-50%);width:38px;height:42px;display:grid;place-items:center;font-size:18px;color:#0b1520;background:#f2f6f7;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.lead{text-align:center;margin:0 auto 20px;max-width:560px}
+.lead b{display:block;color:var(--gold);font-size:18px}
+/* باقي الترتيب */
+.rows{list-style:none;margin:0;padding:0}
+.r{display:grid;grid-template-columns:36px 40px minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.r .n{font-weight:500;text-align:center;color:var(--soft)}
+.r .a{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:500;background:#274354;color:#dceaf0}
+.r .nm{font-weight:500}.r .det{font-size:14px;color:var(--soft)}
+.r .s{font-size:19px;font-weight:500;direction:ltr;color:var(--teal);min-width:78px;text-align:end}
+.r.out .s{color:var(--soft)}
+.why{color:var(--red);font-size:14px}
+@media(max-width:600px){
+  .heads{grid-template-columns:1fr;margin-bottom:22px}
+  .podium{gap:6px}.p .nm{font-size:14px}.p .det{font-size:12px}
+  .ava{width:62px;height:62px;font-size:25px}.p1 .ava{width:80px;height:80px;font-size:32px}
+  .p .s{font-size:18px}.p1 .s{font-size:22px}
+  .btn.slip{padding:0 8px;font-size:12px}
+  .r{grid-template-columns:24px 38px minmax(0,1fr) auto;gap:4px 8px;padding:10px}.r .slip{grid-column:3/-1;justify-self:start}
+}
+@media(prefers-reduced-motion:no-preference){
+  .p{animation:up .6s cubic-bezier(.2,.8,.3,1) backwards}.p2{animation-delay:.12s}.p1{animation-delay:.28s}
+  @keyframes up{from{transform:translateY(36px);opacity:0}}
+}
 #slip{display:none}
 @media print{
   @page{size:A5 landscape;margin:0}
-  body{background:#fff}header,main{display:none!important}
+  body{background:#fff;color:#22303a}header,main{display:none!important}
   #slip{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100vh;margin:0;padding:12mm;border:3mm solid var(--band);print-color-adjust:exact;-webkit-print-color-adjust:exact}
   #slip img{height:22mm}#slip h2{font-size:26pt;margin:4mm 0 2mm;color:var(--acc)}#slip .who{font-size:22pt;font-weight:500;margin:3mm 0}#slip p{font-size:13pt;margin:1mm 0}
   #slip .sig{display:flex;justify-content:space-between;width:100%;margin-top:10mm;font-size:11pt}
@@ -61,18 +103,21 @@ main{max-width:760px}
 <header><div class="top">
   <img src="logo_white.svg" alt="المصنع الوطني">
   <h1>لوحة الشهر</h1>
-  <a class="dl" id="toHr" hidden href="hr.html">الموارد البشرية</a>
-  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="toHr" data-nav hidden href="hr.html">الموارد البشرية</a>
+  <a class="dl" id="back" data-nav hidden href="./">رجوع للنظام</a>
 </div></header>
 <main>
-  <div class="bar"><div><label for="month">الشهر</label><input type="month" id="month"></div></div>
-  <p class="note" id="info"></p>
-  <div class="card" id="pend" hidden></div>
+  <div class="heads">
+    <div class="head m"><div><label for="month">ترتيب شهر</label><strong id="mName"></strong></div><input type="month" id="month"></div>
+    <div class="head c"><span class="t" id="endT">بينتهي الشهر بعد</span><div class="clock" id="clock"></div></div>
+  </div>
   <div id="list"></div>
+  <div class="card" id="pend" hidden></div>
   <div id="rest"></div>
   <div class="card" id="share" hidden></div>
 </main>
 <div id="slip"></div>
+<script src="nav.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,20 +130,41 @@ async function load() {
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) { location.href = './'; return; }
   if (!r.ok) { $('list').innerHTML = `<div class="card empty">${esc(j.error || 'صار خطأ')}</div>`; return; }
-  B = j; $('month').value = B.month;
+  B = j; $('month').value = B.month; $('mName').textContent = mTxt(B.month); tick();
   $('toHr').hidden = !B.full; $('back').hidden = !!k;
-  $('info').textContent = `100% يعني نفس معدل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. الترتيب للي داومت ${B.need} أيام على الأقل، من أصل ${B.workdays} يوم شغل مسجّل بهاد الشهر.`;
   $('pend').hidden = !B.pending;
   if (B.pending) $('pend').innerHTML = `في ${B.pending} حالة بانتظار قرار الموارد البشرية بهاد الشهر، والترتيب ممكن يتغيّر بعدها. <a href="hr.html">افتحي القرارات</a>`;
-  const row = (p, i) => `<div class="r ${p.rank <= 3 ? 'top3' : ''}"><span class="n">${p.rank || '—'}</span><div><div class="nm">${esc(p.name)}</div><div class="det">${p.days} يوم دوام${p.denied_min ? ` · محسوب عليها ${hm(p.denied_min)} ساعة مرفوضة` : ''}</div></div><span class="s">${p.score}%</span>${B.full && p.rank ? `<button class="btn slip" data-i="${i}">اطبعي شهادة تقدير</button>` : ''}</div>`;
-  $('list').innerHTML = B.ranked.map(row).join('') || '<div class="card empty">ما في بيانات كافية بهاد الشهر</div>';
-  $('rest').innerHTML = B.unranked.length ? `<h2 style="margin-top:20px">أيام دوام قليلة، برّا الترتيب</h2>` + B.unranked.map(row).join('') : '';
+  const L = B.limits || {}, rules = [L.late && `تأخير مرفوض ${L.late} يوم أو أكثر`, L.absent && `غياب مرفوض ${L.absent} يوم أو أكثر`].filter(Boolean);
+  const why = p => [L.late && p.late_days >= L.late && `أيام تأخير مرفوضة: ${p.late_days}`, L.absent && p.absent_days >= L.absent && `أيام غياب مرفوضة: ${p.absent_days}`].filter(Boolean).join(' · ');
+  const first = p => esc([...p.name.trim()][0] || ''), days = p => `${p.days} يوم دوام`;
+  const denied = p => (p.denied_min ? ` · محسوب عليها ${hm(p.denied_min)} ساعة مرفوضة` : '');
+  const slip = (p, i) => (B.full && p.rank ? `<button class="btn slip" data-i="${i}" aria-label="اطبعي شهادة تقدير ${esc(p.name)}">شهادة تقدير</button>` : '');
+  const row = (p, i) => `<li class="r ${p.rank ? '' : 'out'}"><span class="n">${p.rank || '—'}</span><span class="a" aria-hidden="true">${first(p)}</span>
+    <div><div class="nm">${esc(p.name)}</div><div class="det">${days(p)}${denied(p)}</div>${B.full && why(p) ? `<div class="why">${why(p)}</div>` : ''}</div><span class="s">${p.score}%</span>${slip(p, i)}</li>`;
+  const crown = '<svg class="crown" viewBox="0 0 40 26" aria-hidden="true"><path d="M3 24 0 5l11 8L20 0l9 13 11-8-3 19z"/></svg>';
+  const stand = (p, i) => `<li class="p p${i + 1}"><div class="glow" aria-hidden="true">${i ? '' : crown}<div class="ava">${first(p)}</div></div>
+    <div class="nm">${esc(p.name)}</div><div class="s">${p.score}%</div><div class="det">${days(p)}</div>${p.denied_min ? `<div class="det">${denied(p).slice(3)}</div>` : ''}${slip(p, i)}<div class="base"><b>${p.rank}</b></div></li>`;
+  const rows = list => `<ul class="rows">${list.map(row).join('')}</ul>`;
+  $('list').innerHTML = B.ranked.length ? `<ol class="podium">${B.ranked.slice(0, 3).map(stand).join('')}</ol>
+    <p class="note lead"><b>كل شهر في شهادات تقدير للمتميزات</b>100% يعني نفس معدل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. الترتيب للي داومت ${B.need} أيام على الأقل، من أصل ${B.workdays} يوم شغل مسجّل بهاد الشهر.</p>
+    <ul class="rows">${B.ranked.slice(3).map((p, i) => row(p, i + 3)).join('')}</ul>` : '<div class="card empty">ما في بيانات كافية بهاد الشهر</div>';
+  $('rest').innerHTML = (B.excluded?.length ? `<h2>برّا المكافآت</h2><p class="note">${rules.join('، أو ')}</p>${rows(B.excluded)}` : '')
+    + (B.unranked.length ? `<h2>${B.full ? 'أيام دوام قليلة، برّا الترتيب' : 'برّا الترتيب بهاد الشهر'}</h2>${rows(B.unranked)}` : '');
   drawShare();
 }
+// العد التنازلي لآخر الشهر بتوقيت عمّان (‎+3)
+function tick() {
+  if (!B) return;
+  const [y, m] = B.month.split('-').map(Number), left = Math.floor((Date.UTC(y, m, 1) - 3 * 36e5 - Date.now()) / 1000);
+  $('endT').textContent = left > 0 ? 'بينتهي الشهر بعد' : 'انتهى الشهر';
+  $('clock').innerHTML = left > 0 ? [[left / 86400, 'يوم'], [left / 3600 % 24, 'ساعة'], [left / 60 % 60, 'دقيقة'], [left % 60, 'ثانية']]
+    .map(([n, t]) => `<span>${String(Math.floor(n)).padStart(2, '0')}<small>${t}</small></span>`).join('') : '';
+}
+setInterval(tick, 1000);
 function drawShare() {
   $('share').hidden = !B.admin; if (!B.admin) return;
   const url = B.link && new URL('board.html?k=' + B.link, location.href).href;
-  $('share').innerHTML = `<h2>رابط للموظفات</h2><p class="note">أي حدا معه الرابط بيشوف الأسماء والترتيب بدون حساب. تفاصيل الغياب والقرارات ما بتطلع فيه.</p>
+  $('share').innerHTML = `<h2 style="margin-top:0">رابط للموظفات</h2><p class="note">أي حدا معه الرابط بيشوف الأسماء والترتيب بدون حساب. تفاصيل الغياب والقرارات ما بتطلع فيه.</p>
     ${url ? `<input readonly dir="ltr" value="${esc(url)}" style="width:100%;margin-bottom:8px" aria-label="الرابط"><div class="bar" style="margin:0"><button class="btn go" data-a="copy">نسخ الرابط</button><button class="btn no" data-a="off">إيقاف الرابط</button></div>` : '<button class="btn go" data-a="on">تشغيل الرابط</button>'}`;
 }
 $('share').onclick = async e => {
@@ -114,6 +180,7 @@ $('list').onclick = e => {
   $('slip').querySelector('img').decode().catch(() => {}).then(() => print());
 };
 $('month').onchange = load;
+if (!k) Nav.load(); // رابط الموظفات بدون قائمة
 load();
 </script>
 </body>
