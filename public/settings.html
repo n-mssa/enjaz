@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الإعدادات — المصنع الوطني</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4c7284">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;--acc:#c4472f;--btn:#de5e49;--red:#b3261e;--ok:#2e7d4f;--green:#c5e0b4}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.5 Alexandria,Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+b,strong,h1,h2,th{font-weight:500}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:12px max(3vw,12px)}
+.top{max-width:1100px;margin:auto;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.top img{height:42px}
+h1{margin:0;font-size:24px;line-height:1.2;flex:1;white-space:nowrap;min-width:max-content}
+h2{font-size:18px;margin:0 0 8px}
+.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;white-space:nowrap}
+main{max-width:1100px;margin:auto;padding:14px max(3vw,10px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
+.bar label,.lb{display:block;font-size:13px;color:var(--soft)}
+input,select{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;min-height:44px;max-width:100%}
+.btn{border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;background:#fff}
+.btn.go{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:500}
+.btn.yes{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.no{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.55}
+.note{color:var(--soft);font-size:14px;margin:0 0 10px}
+.msg{min-height:24px;font-weight:400;color:var(--ok)}.msg.bad{color:var(--red)}
+.empty{text-align:center;color:var(--soft);padding:30px}
+main{max-width:760px}
+.rule{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.rule input{width:84px;text-align:center}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <img src="logo_white.svg" alt="المصنع الوطني">
+  <h1>الإعدادات</h1>
+</div></header>
+<main>
+  <form class="card" id="f">
+    <h2>المكافآت (لوحة الشهر)</h2>
+    <p class="note">اللي بتوصل لواحد من هدول الحدّين خلال الشهر بتطلع من الترتيب وما بينطبع إلها شهادة تقدير. الخانة الفاضية معناها بدون حد.</p>
+    <div class="rule"><label for="late">استثناء اللي تأخرت</label><input type="number" id="late" min="1" max="31" step="1" inputmode="numeric" placeholder="—"><span>يوم أو أكثر بالشهر</span></div>
+    <div class="rule"><label for="absent">استثناء اللي غابت</label><input type="number" id="absent" min="1" max="31" step="1" inputmode="numeric" placeholder="—"><span>يوم أو أكثر بالشهر</span></div>
+    <p class="note">بينحسب بس التأخير والغياب اللي رفضتهم الموارد البشرية. اللي وافقت عليه أو لسا بانتظار القرار ما بينحسب. التغيير بيسري على كل الشهور، حتى اللي قبل.</p>
+    <button class="btn go" id="save">حفظ</button>
+    <div class="msg" id="msg" role="status"></div>
+  </form>
+</main>
+<script src="nav.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+async function api(opt = {}) {
+  const r = await fetch('api/hr/settings', { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opt });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) { location.href = './'; throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || 'صار خطأ');
+  return j;
+}
+const fill = s => { for (const k of ['late', 'absent']) $(k).value = s[k] ?? ''; };
+const say = (t, bad) => { $('msg').textContent = t; $('msg').className = 'msg' + (bad ? ' bad' : ''); };
+$('f').oninput = () => say('');
+$('f').onsubmit = async e => {
+  e.preventDefault(); $('save').disabled = true;
+  try { fill(await api({ method: 'PUT', body: JSON.stringify({ late: $('late').value, absent: $('absent').value }) })); say('✓ انحفظ'); }
+  catch (err) { say(err.message, true); }
+  $('save').disabled = false;
+};
+Nav.load();
+api().then(fill).catch(err => say(err.message, true));
+</script>
+</body>
+</html>

@@ -41,7 +41,7 @@ body.hasnav [data-nav]{display:none!important}
       full && ['./', 'العمليات'], admin && ['./#stats', 'التحليلات'],
       can('hours_') && ['hours.html', 'ساعات العمل'], can('daily_') && ['daily.html', 'التقرير اليومي'],
       can('hr') && ['hr.html', 'الموارد البشرية'], (can('hr') || can('board_')) && ['board.html', 'لوحة الشهر'],
-      admin && ['', ''], admin && ['./#users', 'المستخدمين'], admin && ['audit.html', 'سجل التغييرات'],
+      admin && ['', ''], admin && ['./#users', 'المستخدمين'], admin && ['audit.html', 'سجل التغييرات'], admin && ['settings.html', 'الإعدادات'],
     ].filter(Boolean);
   }
   function mark() {

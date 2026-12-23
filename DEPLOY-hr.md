@@ -18,6 +18,7 @@ Attendance follow-up starts on the day of the first start. Change it at the bott
 - Early: last end before the schedule ends (no grace). Absent: no rows that day, counted as the schedule minus 50 minutes of breaks (no breaks taken off days under 6 hours).
 - An employee is followed from her first recorded day, so names never used in ساعات العمل are not flagged.
 - Denied time is added to that employee's hours only. Co-workers and the daily average do not change. Pending and approved time does not count.
+- Reward limits (الإعدادات page, admin only): an employee whose denied late days or denied absent days in the month reach the limit is left out of the ranking and gets no slip. Empty means no limit.
 - Leaderboard score: output ÷ what the average of the same work orders on the same days would give in the same hours. Ranked only with attendance on at least half of the recorded working days.
 
 ## Rollback

@@ -90,7 +90,7 @@ const F = { work_date: 'التاريخ', date: 'التاريخ', op_date: 'ال�
   unit: 'التصنيف', size: 'المقاس', mode: 'يدوي/ماكينة', team_output: 'كلهم بالساعة', rate: 'الفرد بالساعة', prod_qty: 'الكمية الكلية', prod_hours: 'ساعات الإنتاج',
   hours: 'الساعات', full_name: 'الاسم', role: 'النوع', active: 'فعّال', perms: 'الصلاحيات', sections: 'الأقسام', password: 'كلمة السر', present: 'الحضور', absent: 'الغياب',
   username: 'اسم المستخدم', by: 'سجّلها', by_name: 'سجّلها',
-  status: 'القرار', reason: 'السبب', from: 'من', to: 'لحد', left_on: 'ترك الشغل', added: 'انضافوا', moved: 'تغيّر قسمهم', linked: 'انربطوا', new_names: 'أسماء جديدة بساعات العمل' };
+  late_days: 'حد أيام التأخير', absent_days: 'حد أيام الغياب', status: 'القرار', reason: 'السبب', from: 'من', to: 'لحد', left_on: 'ترك الشغل', added: 'انضافوا', moved: 'تغيّر قسمهم', linked: 'انربطوا', new_names: 'أسماء جديدة بساعات العمل' };
 const SKIP = new Set(['id', 'user_id', 'op_id', 'section_id', 'imported', 'created_by_name', 'updated_by_name', 'ppu', 'section_name']);
 for (const [k, v] of Object.entries(AREA)) $('fArea').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
 for (const [k, v] of Object.entries(ACT)) $('fAct').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);

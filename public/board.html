@@ -91,9 +91,12 @@ async function load() {
   $('info').textContent = `100% يعني نفس معدل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. الترتيب للي داومت ${B.need} أيام على الأقل، من أصل ${B.workdays} يوم شغل مسجّل بهاد الشهر.`;
   $('pend').hidden = !B.pending;
   if (B.pending) $('pend').innerHTML = `في ${B.pending} حالة بانتظار قرار الموارد البشرية بهاد الشهر، والترتيب ممكن يتغيّر بعدها. <a href="hr.html">افتحي القرارات</a>`;
-  const row = (p, i) => `<div class="r ${p.rank <= 3 ? 'top3' : ''}"><span class="n">${p.rank || '—'}</span><div><div class="nm">${esc(p.name)}</div><div class="det">${p.days} يوم دوام${p.denied_min ? ` · محسوب عليها ${hm(p.denied_min)} ساعة مرفوضة` : ''}</div></div><span class="s">${p.score}%</span>${B.full && p.rank ? `<button class="btn slip" data-i="${i}">اطبعي شهادة تقدير</button>` : ''}</div>`;
+  const L = B.limits || {}, rules = [L.late && `تأخير مرفوض ${L.late} يوم أو أكثر`, L.absent && `غياب مرفوض ${L.absent} يوم أو أكثر`].filter(Boolean);
+  const why = p => [L.late && p.late_days >= L.late && `أيام تأخير مرفوضة: ${p.late_days}`, L.absent && p.absent_days >= L.absent && `أيام غياب مرفوضة: ${p.absent_days}`].filter(Boolean).join(' · ');
+  const row = (p, i) => `<div class="r ${p.rank <= 3 ? 'top3' : ''}"><span class="n">${p.rank || '—'}</span><div><div class="nm">${esc(p.name)}</div><div class="det">${p.days} يوم دوام${p.denied_min ? ` · محسوب عليها ${hm(p.denied_min)} ساعة مرفوضة` : ''}</div>${B.full && why(p) ? `<div class="det" style="color:var(--red)">${why(p)}</div>` : ''}</div><span class="s">${p.score}%</span>${B.full && p.rank ? `<button class="btn slip" data-i="${i}">اطبعي شهادة تقدير</button>` : ''}</div>`;
   $('list').innerHTML = B.ranked.map(row).join('') || '<div class="card empty">ما في بيانات كافية بهاد الشهر</div>';
-  $('rest').innerHTML = B.unranked.length ? `<h2 style="margin-top:20px">أيام دوام قليلة، برّا الترتيب</h2>` + B.unranked.map(row).join('') : '';
+  $('rest').innerHTML = B.unranked.length ? `<h2 style="margin-top:20px">${B.full ? 'أيام دوام قليلة، برّا الترتيب' : 'برّا الترتيب بهاد الشهر'}</h2>` + B.unranked.map(row).join('') : '';
+  if (B.excluded?.length) $('rest').innerHTML = `<h2 style="margin-top:20px">برّا المكافآت</h2><p class="note">${rules.join('، أو ')}</p>` + B.excluded.map(row).join('') + $('rest').innerHTML;
   drawShare();
 }
 function drawShare() {

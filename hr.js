@@ -130,7 +130,10 @@ const penalties = async pool => penaltiesOf((await load(pool)).cases);
 // ── لوحة الشهر ──
 // النتيجة = إنتاجها ÷ إنتاج معدل زميلاتها بنفس الساعات (100% = عند المعدل)، والوقت المرفوض محسوب عليها.
 // الترتيب للي داومت نص أيام الشغل بالشهر على الأقل، عشان يوم واحد ممتاز ما يطلع أول.
-function board({ rows, cases, employees }, month) {
+// حدود المكافآت من صفحة الإعدادات: اللي وصلت الحد (تأخير أو غياب مرفوض بهاد الشهر) بتطلع من الترتيب. فاضي = بدون حد
+const limitOf = v => (/^\d+$/.test(v || '') && +v > 0 ? +v : null);
+const limitsOf = s => ({ late: limitOf(s.reward_max_late), absent: limitOf(s.reward_max_absent) });
+function board({ rows, cases, employees, settings = {} }, month) {
   const from = month + '-01', to = monthEnd(month);
   const an = hours.analyze(rows, { from, to, penalties: penaltiesOf(cases) });
   const byKey = new Map(employees.filter(e => e.key).map(e => [e.key, e]));
@@ -138,17 +141,23 @@ function board({ rows, cases, employees }, month) {
   for (const r of inMonth) for (const n of splitNames(r.name)) {
     const k = personKey(n); if (!present.has(k)) present.set(k, new Set()); present.get(k).add(r.date);
   }
+  const limits = limitsOf(settings), count = new Map(); // key → { late, absent } أيام مرفوضة
+  for (const c of cases) if (c.status === 'denied' && c.kind !== 'early' && c.date >= from && c.date <= to) {
+    const x = count.get(c.key) || { late: 0, absent: 0 }; x[c.kind]++; count.set(c.key, x);
+  }
+  const excluded = p => ['late', 'absent'].some(k => limits[k] && p[k + '_days'] >= limits[k]);
   const workdays = new Set(inMonth.map(r => r.date)).size, need = Math.ceil(workdays / 2);
   const list = an.range.people.filter(p => !byKey.get(p.key)?.left_on).map(p => ({
-    name: byKey.get(p.key)?.full_name || p.name, score: Math.round((1 + p.diff) * 1000) / 10, days: present.get(p.key)?.size || 0, hours: p.hours, denied_min: p.denied_min }));
+    name: byKey.get(p.key)?.full_name || p.name, score: Math.round((1 + p.diff) * 1000) / 10, days: present.get(p.key)?.size || 0, hours: p.hours, denied_min: p.denied_min,
+    late_days: count.get(p.key)?.late || 0, absent_days: count.get(p.key)?.absent || 0 }));
   list.sort((a, b) => b.score - a.score || b.days - a.days || a.name.localeCompare(b.name, 'ar'));
   let rank = 0, prev = null;
-  const ranked = list.filter(p => p.days >= need).map((p, i) => { if (p.score !== prev) { rank = i + 1; prev = p.score; } return { rank, ...p }; });
-  return { month, workdays, need, ranked, unranked: list.filter(p => p.days < need),
+  const ranked = list.filter(p => p.days >= need && !excluded(p)).map((p, i) => { if (p.score !== prev) { rank = i + 1; prev = p.score; } return { rank, ...p }; });
+  return { month, workdays, need, limits, ranked, excluded: list.filter(excluded), unranked: list.filter(p => p.days < need && !excluded(p)),
     pending: cases.filter(c => c.status === 'pending' && c.date >= from && c.date <= to).length };
 }
 // الموظفات والمشاهدين: الترتيب بس، بدون تفاصيل الغياب والقرارات
-const publicBoard = b => { const f = ({ rank, name, score, days }) => ({ rank, name, score, days }); return { month: b.month, workdays: b.workdays, need: b.need, ranked: b.ranked.map(f), unranked: b.unranked.map(f) }; };
+const publicBoard = b => { const f = ({ rank, name, score, days }) => ({ rank, name, score, days }); return { month: b.month, workdays: b.workdays, need: b.need, ranked: b.ranked.map(f), unranked: [...b.unranked, ...b.excluded].sort((x, y) => y.score - x.score).map(f) }; };
 
 // ── استيراد ملف Excel ──
 // كل قسم عمود: العنوان «أسماء الموظفين قسم …» وتحته الأسماء
@@ -271,6 +280,27 @@ function routes(app, { pool, auth, wrap, fail, adminOnly }) {
     await pool.query("REPLACE INTO hr_settings VALUES ('start', ?)", [d]);
     await audit.log(req, 'hr', 'edit', 'start', { date: old?.v }, { date: d }, 'بداية متابعة الدوام');
     res.json({ ok: true });
+  });
+
+  // ── الإعدادات (للمدير بس) ──
+  g('get', '/settings', adminOnly, async (req, res) => {
+    const [rows] = await pool.query("SELECT k, v FROM hr_settings WHERE k LIKE 'reward%'");
+    res.json(limitsOf(Object.fromEntries(rows.map(x => [x.k, x.v]))));
+  });
+  g('put', '/settings', adminOnly, async (req, res) => {
+    const next = {};
+    for (const k of ['late', 'absent']) {
+      const v = req.body?.[k];
+      if (v === null || v === '' || v === undefined) { next[k] = null; continue; }
+      if (!Number.isInteger(+v) || +v < 1 || +v > 31) return fail(res, 400, 'عدد الأيام لازم يكون من 1 لـ 31، أو فاضي');
+      next[k] = +v;
+    }
+    const [rows] = await pool.query("SELECT k, v FROM hr_settings WHERE k LIKE 'reward%'");
+    const old = limitsOf(Object.fromEntries(rows.map(x => [x.k, x.v])));
+    for (const k of ['late', 'absent']) await pool.query('REPLACE INTO hr_settings VALUES (?,?)', ['reward_max_' + k, next[k] ?? '']);
+    const pick = o => ({ late_days: o.late, absent_days: o.absent });
+    await audit.log(req, 'hr', 'edit', 'settings', pick(old), pick(next), 'إعدادات المكافآت');
+    res.json(next);
   });
 
   // ── الموظفين ──
