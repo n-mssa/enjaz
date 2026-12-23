@@ -145,6 +145,8 @@ td.detc small{color:var(--acc);display:block}
   <h1>ساعات العمل</h1>
   <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
   <a class="dl" id="toDaily" hidden href="daily.html">التقرير اليومي</a>
+  <a class="dl" id="toHr" hidden href="hr.html">الموارد البشرية</a>
+  <a class="dl" id="toBoard" hidden href="board.html">لوحة الشهر</a>
   <a class="dl" id="dl" hidden href="api/hours/export.xlsx">تنزيل الشيت</a>
   <a class="dl" id="out" hidden href="#">خروج</a>
 </div></header>
@@ -367,7 +369,7 @@ async function start() {
   const j = await suggest();
   $('login').hidden = true; $('app').hidden = false; $('dl').hidden = false; $('out').hidden = false; $('back').hidden = j.role === 'hours';
   if (j.role === 'machine') { $('back').href = 'machine.html'; $('back').textContent = 'نموذج القسم'; }
-  $('wkOpen').hidden = !j.admin && j.viewOnly; $('toDaily').hidden = !j.daily; $('tKpi').hidden = !j.admin; $('tRec').hidden = !j.admin;
+  $('wkOpen').hidden = !j.admin && j.viewOnly; $('toDaily').hidden = !j.daily; $('toHr').hidden = !j.hr; $('toBoard').hidden = !j.board; $('tKpi').hidden = !j.admin; $('tRec').hidden = !j.admin;
   setupSpec();
   // مشاهد بس (زي المشرف اللي انعطى صلاحية عرض): الجدول بدون فورم التسجيل
   if (j.viewOnly) { $('tAdd').hidden = true; $('out').hidden = j.role !== 'hours'; tab('view'); return; }
@@ -696,7 +698,7 @@ function renderKpi() {
     + (kpi.range ? `<button type="button" data-w="range" aria-pressed="${week === 'range'}">فترة مختارة</button>` : '');
   const list = week === 'all' ? kpi.people : week === 'range' ? (kpi.range?.people || []) : (kpi.weeks.find(w => w.start === week) || { people: [] }).people;
   $('kInfo').textContent = week === 'range' && kpi.range ? `الفترة من ${kpi.range.from ? dm(kpi.range.from) : 'البداية'} لحد ${kpi.range.to ? dm(kpi.range.to) : 'اليوم'}` : '';
-  $('kpiBody').innerHTML = list.map(p => `<tr><td class="l" style="background:${shade(p.diff)}">${esc(p.name)}</td><td>${p.days}</td><td>${p.hours}</td>
+  $('kpiBody').innerHTML = list.map(p => `<tr><td class="l" style="background:${shade(p.diff)}">${esc(p.name)}</td><td>${p.days}</td><td>${p.hours}${p.denied_min ? `<small style="display:block;color:var(--red)">منها ${hm(p.denied_min)} مرفوض</small>` : ''}</td>
     <td>${Math.round(p.qty)}</td><td>${p.rate}</td><td style="background:${shade(p.diff)}" dir="ltr">${pct(p.diff)}</td>
     <td>${p.above || ''}</td><td>${p.at || ''}</td><td>${p.below || ''}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">ما في بيانات</td></tr>';
 }
@@ -759,7 +761,7 @@ function renderSheet() {
     return `<td${rs}>${+dd}/${+m}/${y}</td><td${rs}>${DAYS[new Date(date + 'T00:00:00Z').getUTCDay()]}</td>`; };
   const rowCells = (r, merge) => {
     const k = r._k;
-    const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
+    const nameCell = k ? `<td class="l" style="background:${shade(k.diff)}" title="معدل الفرد ${k.per_person} · معدل اليوم ${k.avg}${k.denied_min ? ` · محسوب معه ${hm(k.denied_min)} وقت مرفوض من الموارد البشرية` : ''}">${esc(r.name)}${k.count > 1 ? `<small>${k.count} أشخاص</small>` : ''}</td>`
       : `<td class="l">${esc(r.name)}</td>`;
     const extra = !an ? '' : k ? `<td>${k.per_person}</td><td dir="ltr" style="background:${shade(k.diff)}">${pct(k.diff)}</td>` : '<td></td><td></td>';
     return nameCell + `<td>${hm(r.minutes)}</td><td title="برّا الدوام الرسمي"${r.ot > 0 ? ' style="color:var(--acc);font-weight:500"' : ''}>${r.ot ? hm(r.ot) : r.ot === 0 ? '—' : ''}</td>${qtyCells(r, merge)}` + extra;

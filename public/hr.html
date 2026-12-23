@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الموارد البشرية — المصنع الوطني</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4c7284">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;--acc:#c4472f;--btn:#de5e49;--red:#b3261e;--ok:#2e7d4f;--green:#c5e0b4}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.5 Alexandria,Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+b,strong,h1,h2,th{font-weight:500}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:12px max(3vw,12px)}
+.top{max-width:1100px;margin:auto;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.top img{height:42px}
+h1{margin:0;font-size:24px;line-height:1.2;flex:1;white-space:nowrap;min-width:max-content}
+h2{font-size:18px;margin:0 0 8px}
+.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;white-space:nowrap}
+main{max-width:1100px;margin:auto;padding:14px max(3vw,10px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
+.bar label,.lb{display:block;font-size:13px;color:var(--soft)}
+input,select{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;min-height:44px;max-width:100%}
+.btn{border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;background:#fff}
+.btn.go{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:500}
+.btn.yes{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.no{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.55}
+.note{color:var(--soft);font-size:14px;margin:0 0 10px}
+.msg{min-height:24px;font-weight:400;color:var(--ok)}.msg.bad{color:var(--red)}
+.empty{text-align:center;color:var(--soft);padding:30px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.tabs button{border:2px solid var(--line);background:var(--card);border-radius:12px;min-height:48px;padding:4px}
+.tabs button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff;font-weight:500}
+.day{font-weight:500;margin:16px 0 6px}
+.case{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px 16px;align-items:center}
+.case .nm{font-weight:500}
+.case .act{display:flex;gap:8px;flex-wrap:wrap}
+.case input{flex:1 1 180px}
+.tag{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;white-space:nowrap}
+.late{background:#fde7b0}.early{background:#dbe6ee}.absent{background:#f4b6a6}.approved{background:#cfe9c4}.denied{background:#f4b6a6}
+.det{font-size:14px;color:var(--soft)}
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto;margin-bottom:12px}
+table{border-collapse:collapse;width:100%}
+th{background:var(--green);font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:start}
+tr.off td{color:var(--soft)}
+td .btn{min-height:36px;padding:0 12px;font-size:14px;white-space:nowrap}
+.link{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;align-items:center;margin-bottom:6px}
+ul{margin:0;padding:0;list-style:none}li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+dialog{border:0;border-radius:16px;padding:16px;width:min(480px,calc(100% - 24px))}dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog input,dialog select{width:100%;margin-bottom:10px}
+@media(max-width:700px){.tabs{grid-template-columns:1fr 1fr}.case{grid-template-columns:1fr}.case .btn{flex:1 0 auto}.case input{flex-basis:100%}.bar>div{flex:1 1 140px}.bar input,.bar select{width:100%}
+ #empTable thead{display:none}#empTable tr{display:flex;flex-wrap:wrap;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--line)}#empTable td{border:0;padding:0}#empTable td:first-child{flex:1 1 100%;font-weight:500}#empTable td:last-child{margin-inline-start:auto}}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <img src="logo_white.svg" alt="المصنع الوطني">
+  <h1>الموارد البشرية</h1>
+  <a class="dl" href="board.html">لوحة الشهر</a>
+  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="out" hidden href="#">خروج</a>
+</div></header>
+<main>
+  <div class="tabs" id="tabs"><button data-t="wait" aria-pressed="true">بانتظار القرار</button><button data-t="done" aria-pressed="false">القرارات</button><button data-t="leave" aria-pressed="false">الإجازات</button><button data-t="emp" aria-pressed="false">الموظفين</button></div>
+  <div class="msg" id="msg" role="status"></div>
+
+  <section id="vWait">
+    <p class="note">كل يوم بعد ما يخلص: مين بدت بعد 8:10، مين طلعت قبل نهاية الدوام، ومين ما إلها ولا سطر. الموافقة لازم معها سبب، والوقت ما بينحسب عليها. الرفض بيحسب الوقت على إنتاجيتها، والتأخير من أول الدوام.</p>
+    <div id="wait"></div>
+  </section>
+
+  <section id="vDone" hidden>
+    <div class="bar"><div><label for="month">الشهر</label><input type="month" id="month"></div></div>
+    <div id="done"></div>
+  </section>
+
+  <section id="vLeave" hidden>
+    <form class="card" id="lvForm">
+      <h2>تسجيل إجازة</h2>
+      <div class="bar">
+        <div><label for="lvEmp">الموظف</label><select id="lvEmp" required></select></div>
+        <div><label for="lvFrom">من</label><input type="date" id="lvFrom" required></div>
+        <div><label for="lvTo">لحد</label><input type="date" id="lvTo"></div>
+        <div style="flex:1 1 180px"><label for="lvWhy">السبب</label><input id="lvWhy" list="reasons" maxlength="200" style="width:100%" required></div>
+        <button class="btn go">حفظ</button>
+      </div>
+      <p class="note" style="margin:0">أيام الإجازة ما بتطلع بالقرارات المعلّقة وما بتنحسب على الإنتاجية.</p>
+    </form>
+    <div class="card"><h2>إجازات جاية</h2><ul id="lvList"></ul></div>
+    <div class="card"><h2>عطل للكل</h2><ul id="hoList"></ul></div>
+  </section>
+
+  <section id="vEmp" hidden>
+    <div class="bar">
+      <div style="flex:1 1 200px"><label for="q">بحث</label><input id="q" style="width:100%"></div>
+      <div><label for="dept">القسم</label><select id="dept"></select></div>
+      <button class="btn" id="add">+ موظف</button>
+      <label class="btn go" style="display:inline-flex;align-items:center;color:#fff;font-size:16px;cursor:pointer">استيراد Excel<input type="file" id="file" accept=".xlsx" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label>
+    </div>
+    <div id="imp" class="card" hidden></div>
+    <div id="unl" class="card" hidden></div>
+    <p class="note" id="empInfo"></p>
+    <div class="wrap" id="empTable"><table><thead><tr><th>الاسم</th><th>القسم</th><th>الاسم بساعات العمل</th><th></th></tr></thead><tbody id="emps"></tbody></table></div>
+    <div class="bar card"><div><label for="start">بداية متابعة الدوام</label><input type="date" id="start"></div><button class="btn" id="startGo">حفظ</button><span class="note" style="margin:0">الأيام اللي قبل هاد التاريخ ما بينحسب فيها تأخير ولا غياب.</span></div>
+  </section>
+</main>
+<datalist id="reasons"><option value="إجازة مرضية"><option value="إجازة سنوية"><option value="ظرف عائلي"><option value="موعد طبي"><option value="مغادرة بإذن"></datalist>
+<dialog id="dlg"><form id="eForm">
+  <h2 id="eTitle"></h2>
+  <label class="lb" for="eName">الاسم الكامل</label><input id="eName" maxlength="100" required>
+  <label class="lb" for="eDept">القسم</label><input id="eDept" list="depts" maxlength="100"><datalist id="depts"></datalist>
+  <label class="lb" for="eW">الاسم بساعات العمل (لمتابعة الدوام)</label><select id="eW"></select>
+  <div class="msg bad" id="eMsg"></div>
+  <div class="bar" style="margin:0"><button class="btn go">حفظ</button><button type="button" class="btn" id="eX">إلغاء</button><button type="button" class="btn no" id="eLeft" style="margin-inline-start:auto"></button></div>
+</form></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const KIND = { late: 'تأخير', early: 'خروج بدري', absent: 'غياب' }, ST = { approved: 'موافق', denied: 'مرفوض' };
+const dayTxt = d => { const [y, m, dd] = d.split('-'); return `${DAYS[new Date(d + 'T00:00:00Z').getUTCDay()]} ${+dd}/${+m}/${y}`; };
+const hm = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+let D = null, E = null, IMP = null, cur = null;
+async function api(url, opt = {}) {
+  const r = await fetch('api/' + url, { credentials: 'same-origin', ...opt, ...(opt.body && !(opt.body instanceof Blob) ? { body: JSON.stringify(opt.body), headers: { 'Content-Type': 'application/json' } } : {}) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) { location.href = './'; throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || 'صار خطأ');
+  return j;
+}
+const say = (t, bad) => { $('msg').textContent = t; $('msg').className = 'msg' + (bad ? ' bad' : ''); };
+const run = fn => async e => { e?.preventDefault?.(); say(''); try { await fn(e); } catch (err) { say(err.message, true); } };
+
+const info = c => c.kind === 'absent' ? `ما إلها ولا سطر بهاد اليوم · ${hm(c.minutes)} ساعة`
+  : c.kind === 'late' ? `بدت <bdi>${hm(c.at)}</bdi> بدل <bdi>${c.win[0].replace(/^0/, '')}</bdi> · ${hm(c.minutes)} ساعة`
+  : `طلعت <bdi>${hm(c.at)}</bdi> بدل <bdi>${c.win[1]}</bdi> · ${hm(c.minutes)} ساعة`;
+const attrs = c => `data-e="${c.employee_id}" data-d="${c.date}" data-k="${c.kind}"`;
+function byDay(list, row) {
+  let last = '', h = '';
+  for (const c of list) { if (c.date !== last) { last = c.date; h += `<div class="day">${dayTxt(c.date)}</div>`; } h += row(c); }
+  return h;
+}
+async function loadCases() {
+  D = await api('hr/cases?month=' + $('month').value);
+  $('month').value = D.month; $('start').value = D.start;
+  $('back').hidden = D.role === 'hours'; $('out').hidden = D.role !== 'hours';
+  const wait = D.cases.filter(c => c.status === 'pending');
+  document.querySelector('[data-t=wait]').textContent = `بانتظار القرار (${wait.length})`;
+  $('wait').innerHTML = byDay(wait, c => `<div class="card case" ${attrs(c)}><div><span class="nm">${esc(c.name)}</span> <span class="tag ${c.kind}">${KIND[c.kind]}</span>
+    <div class="det">${info(c)}</div>${c.reopened ? `<div class="det" style="color:var(--red)">زاد الوقت بعد آخر قرار، لازم قرار جديد${c.reason ? ` (السبب القديم: ${esc(c.reason)})` : ''}</div>` : ''}</div>
+    <div class="act"><input list="reasons" maxlength="500" placeholder="السبب" aria-label="السبب ${esc(c.name)}"><button class="btn yes" data-s="approved">موافقة</button><button class="btn no" data-s="denied">رفض</button></div></div>`)
+    || '<div class="card empty">ما في إشي بانتظار القرار</div>';
+  const done = D.cases.filter(c => c.status !== 'pending' && c.date.startsWith(D.month));
+  $('done').innerHTML = byDay(done, c => `<div class="card case" ${attrs(c)}><div><span class="nm">${esc(c.name)}</span> <span class="tag ${c.kind}">${KIND[c.kind]}</span><div class="det">${info(c)}</div></div>
+    <div class="act" style="align-items:center"><span class="tag ${c.status}">${ST[c.status]}</span><span class="det" style="flex:1">${esc([c.reason, c.by].filter(Boolean).join(' · '))}</span><button class="btn" data-s="pending">تراجع</button></div></div>`)
+    || '<div class="card empty">ما في قرارات بهاد الشهر</div>';
+  $('hoList').innerHTML = D.holidays.map(h => `<li><span>${dayTxt(h.day)} · ${esc(h.note)}</span><button class="btn" data-h="${h.day}">حذف</button></li>`).join('') || '<li class="det">ما في</li>';
+}
+const decide = run(async e => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  const c = b.closest('.case'), inp = c.querySelector('input'), reason = inp?.value.trim() || '';
+  if (b.dataset.s === 'approved' && !reason) { inp.focus(); return say('اكتبي السبب عشان توافقي', true); }
+  b.disabled = true;
+  try { await api('hr/decide', { method: 'POST', body: { employee_id: +c.dataset.e, date: c.dataset.d, kind: c.dataset.k, status: b.dataset.s, reason } }); } finally { b.disabled = false; }
+  // باقي الأسباب المكتوبة وما انحفظت بتضل مكانها
+  const typed = [...document.querySelectorAll('#wait .case')].filter(x => x !== c).map(x => [`[data-e="${x.dataset.e}"][data-d="${x.dataset.d}"][data-k="${x.dataset.k}"] input`, x.querySelector('input').value]);
+  await loadCases();
+  for (const [s, v] of typed) { const i = $('wait').querySelector(s); if (i) i.value = v; }
+  say(b.dataset.s === 'pending' ? 'رجعت لبانتظار القرار' : '✓ انحفظ القرار');
+});
+$('wait').onclick = decide; $('done').onclick = decide;
+$('month').onchange = run(loadCases);
+
+// ── الإجازات ──
+async function loadLeaves() {
+  const { rows } = await api('hr/leaves');
+  $('lvList').innerHTML = rows.map(r => `<li><span>${esc(r.name)} · ${dayTxt(r.date)} · ${esc(r.reason)}</span><button class="btn" data-l="${r.employee_id}/${r.date}">إلغاء</button></li>`).join('') || '<li class="det">ما في</li>';
+}
+$('lvForm').onsubmit = run(async () => {
+  const j = await api('hr/leave', { method: 'POST', body: { employee_id: $('lvEmp').value, from: $('lvFrom').value, to: $('lvTo').value || $('lvFrom').value, reason: $('lvWhy').value } });
+  $('lvForm').reset(); await Promise.all([loadCases(), loadLeaves()]); say(`✓ انحفظت الإجازة (${j.days} يوم)`);
+});
+$('lvList').onclick = run(async e => { const b = e.target.closest('[data-l]'); if (!b) return; await api('hr/leaves/' + b.dataset.l, { method: 'DELETE' }); await loadLeaves(); });
+$('hoList').onclick = run(async e => { const b = e.target.closest('[data-h]'); if (!b) return; await api('hr/holidays/' + b.dataset.h, { method: 'DELETE' }); await loadCases(); });
+
+// ── الموظفين ──
+async function loadEmps() {
+  E = await api('hr/employees');
+  const depts = [...new Set(E.employees.map(e => e.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar')), keep = $('dept').value;
+  $('dept').innerHTML = '<option value="">كل الأقسام</option>' + depts.map(d => `<option>${esc(d)}</option>`).join(''); $('dept').value = depts.includes(keep) ? keep : '';
+  $('depts').innerHTML = depts.map(d => `<option value="${esc(d)}">`).join('');
+  $('lvEmp').innerHTML = '<option value="">اختاري…</option><option value="all">الكل (عطلة)</option>' + E.employees.filter(e => e.worker_id && !e.left_on).map(e => `<option value="${e.id}">${esc(e.full_name)}</option>`).join('');
+  $('unl').hidden = !E.unlinked.length || !E.employees.length;
+  $('unl').innerHTML = `<b>أسماء بساعات العمل مش مربوطة مع موظف</b><p class="note" style="margin:4px 0 0">${E.unlinked.map(u => esc(u.name)).join('، ')}. ما بينحسب إلهم تأخير ولا غياب لحد ما تربطيهم من «تعديل».</p>`;
+  drawEmps();
+}
+function drawEmps() {
+  const q = $('q').value.trim(), d = $('dept').value;
+  const list = E.employees.filter(e => (!q || (e.full_name + ' ' + (e.worker || '')).includes(q)) && (!d || e.dept === d));
+  $('empInfo').textContent = `${list.length} موظف · ${list.filter(e => e.worker_id && !e.left_on).length} بمتابعة الدوام`;
+  $('emps').innerHTML = list.map(e => `<tr class="${e.left_on ? 'off' : ''}"><td>${esc(e.full_name)}${e.left_on ? ' <span class="det">(ترك الشغل)</span>' : ''}</td><td>${esc(e.dept)}</td>
+    <td>${e.worker ? esc(e.worker) + (e.logged ? '' : ' <span class="det">· لسا ما انسجّل إلها ساعات، المتابعة بتبلش من أول يوم</span>') : '<span class="det">—</span>'}</td><td><button class="btn" data-id="${e.id}">تعديل</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">ما في موظفين. ابدأي من «استيراد Excel»</td></tr>';
+}
+$('q').oninput = $('dept').onchange = drawEmps;
+function openEmp(e) {
+  cur = e; $('eTitle').textContent = e ? 'تعديل موظف' : 'موظف جديد'; $('eMsg').textContent = '';
+  $('eName').value = e?.full_name || ''; $('eDept').value = e?.dept || '';
+  const free = E.workers.filter(w => w.id === e?.worker_id || E.unlinked.some(u => u.id === w.id));
+  $('eW').innerHTML = '<option value="">بدون متابعة دوام</option>' + free.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join(''); $('eW').value = e?.worker_id || '';
+  $('eLeft').hidden = !e; $('eLeft').textContent = e?.left_on ? 'رجع للشغل' : 'ترك الشغل';
+  $('dlg').showModal();
+}
+$('add').onclick = () => openEmp(null);
+$('emps').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openEmp(E.employees.find(x => x.id === +b.dataset.id)); };
+$('eX').onclick = () => $('dlg').close();
+async function saveEmp(extra) {
+  try {
+    await api(cur ? 'hr/employees/' + cur.id : 'hr/employees', { method: cur ? 'PUT' : 'POST', body: { full_name: $('eName').value, dept: $('eDept').value, worker_id: $('eW').value || null, ...extra } });
+    $('dlg').close(); await Promise.all([loadEmps(), loadCases()]); say('✓ انحفظ');
+  } catch (err) { $('eMsg').textContent = err.message; }
+}
+$('eForm').onsubmit = e => { e.preventDefault(); saveEmp({}); };
+$('eLeft').onclick = () => { if (cur.left_on || confirm('بينخفى الاسم من قائمة أم محمد وبتوقف متابعة الدوام. أكيد؟')) saveEmp({ left: !cur.left_on }); };
+$('startGo').onclick = run(async () => { await api('hr/start', { method: 'PUT', body: { start: $('start').value } }); await loadCases(); say('✓ انحفظ'); });
+
+// ── استيراد Excel: معاينة، وبعدها حفظ ──
+$('file').onchange = run(async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  IMP = await api('hr/import/preview', { method: 'POST', body: f }); drawImp();
+  $('imp').scrollIntoView({ block: 'start' });
+});
+function drawImp() {
+  const d = IMP.depts.find(x => x.name === IMP.follow);
+  $('imp').hidden = false;
+  $('imp').innerHTML = `<h2>معاينة الملف (لسا ما انحفظ إشي)</h2>
+    <ul>${IMP.depts.map(x => `<li><span>${esc(x.name)}</span><span class="det">${x.names.length} اسم · ${x.fresh} جديد${x.moved ? ` · ${x.moved} بيتغيّر قسمهم` : ''}</span></li>`).join('')}</ul>
+    ${IMP.repeated.length ? `<p class="note" style="color:var(--red);margin-top:8px">مكرّرين بالملف، بينضافوا مرة وحدة: ${IMP.repeated.map(r => esc(r.name)).join('، ')}</p>` : ''}
+    <div style="margin:12px 0"><label class="lb" for="iF">قسم أم محمد (متابعة الدوام)</label><select id="iF"><option value="">ولا قسم</option>${IMP.depts.map(x => `<option${x.name === IMP.follow ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    ${d?.links.length ? `<b>تأكدي مين كل اسم من قائمة أم محمد</b><p class="note">الاقتراحات من تشابه الأسماء. باقي أسماء القسم بتنضاف لقائمتها بالاسم الكامل.</p>
+      ${d.links.map(l => `<div class="link"><span>${esc(l.worker)}</span><select data-w="${l.worker_id}" aria-label="${esc(l.worker)}"><option value="">مش مربوط</option>${d.names.map(n => `<option${n === l.full_name ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`).join('')}` : ''}
+    <div class="bar" style="margin:12px 0 0"><button class="btn go" id="iGo">حفظ الموظفين</button><button class="btn" id="iX">إلغاء</button></div>`;
+  $('iF').onchange = () => { IMP.follow = $('iF').value; drawImp(); };
+  $('iX').onclick = () => { $('imp').hidden = true; };
+  $('iGo').onclick = run(async () => {
+    const links = [...$('imp').querySelectorAll('[data-w]')].map(s => ({ worker_id: +s.dataset.w, full_name: s.value }));
+    $('iGo').disabled = true;
+    try {
+      const n = await api('hr/import', { method: 'POST', body: { follow: IMP.follow, links, depts: IMP.depts.map(({ name, names }) => ({ name, names })) } });
+      $('imp').hidden = true; await Promise.all([loadEmps(), loadCases()]);
+      say(`✓ انضاف ${n.added} موظف، انربط ${n.linked} اسم، وانضاف ${n.new_names} اسم جديد لقائمة أم محمد`); scrollTo(0, 0);
+    } finally { if ($('iGo')) $('iGo').disabled = false; }
+  });
+}
+
+$('tabs').onclick = e => {
+  const b = e.target.closest('[data-t]'); if (!b) return; say('');
+  for (const x of $('tabs').children) x.setAttribute('aria-pressed', x === b);
+  for (const [t, id] of [['wait', 'vWait'], ['done', 'vDone'], ['leave', 'vLeave'], ['emp', 'vEmp']]) $(id).hidden = b.dataset.t !== t;
+};
+$('out').onclick = async e => { e.preventDefault(); await api('logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
+run(async () => { await loadCases(); await Promise.all([loadEmps(), loadLeaves()]); })();
+</script>
+</body>
+</html>

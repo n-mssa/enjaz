@@ -39,7 +39,7 @@ function showLogin() {
 async function enterApp(user) {
   const can = k => (user.perms || []).some(p => p.startsWith(k));
   // حساب «صفحات محددة» بيروح لصفحته مباشرة
-  if (user.role === 'hours') { location.href = can('hours_') ? 'hours.html' : 'daily.html'; return; }
+  if (user.role === 'hours') { location.href = can('hr') ? 'hr.html' : can('hours_') ? 'hours.html' : can('daily_') || !can('board_') ? 'daily.html' : 'board.html'; return; }
   if (user.role === 'machine') { location.href = 'machine.html'; return; }
   me = user;
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
@@ -48,6 +48,8 @@ async function enterApp(user) {
   // أزرار الصفحات حسب الصلاحيات المعلّمة بصفحة المستخدمين
   document.querySelector('#nav [data-v=hours]').classList.toggle('hidden', !can('hours_'));
   document.querySelector('#nav [data-v=daily]').classList.toggle('hidden', !can('daily_'));
+  document.querySelector('#nav [data-v=hr]').classList.toggle('hidden', !can('hr'));
+  document.querySelector('#nav [data-v=board]').classList.toggle('hidden', !can('hr') && !can('board_'));
   setView('ops');
   await loadOps();
 }
@@ -75,6 +77,8 @@ $('nav').addEventListener('click', async e => {
   if (v === 'out') { await api('logout', { method: 'POST' }).catch(() => {}); return showLogin(); }
   if (v === 'hours') { location.href = 'hours.html'; return; }
   if (v === 'daily') { location.href = 'daily.html'; return; }
+  if (v === 'hr') { location.href = 'hr.html'; return; }
+  if (v === 'board') { location.href = 'board.html'; return; }
   if (v === 'audit') { location.href = 'audit.html'; return; }
   if (v === 'pw') { $('pCur').value = $('pNew').value = ''; $('pMsg').textContent = ''; $('pOver').classList.add('on'); return; }
   setView(v);

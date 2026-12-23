@@ -6,6 +6,8 @@ const PERMS = [
   { key: 'daily_edit', label: 'التقرير اليومي: إدخال' },
   { key: 'daily_view', label: 'التقرير اليومي: عرض' },
   { key: 'daily_approve', label: 'التقرير اليومي: اعتماد' },
+  { key: 'hr', label: 'الموارد البشرية: الموظفين، والموافقة على التأخير والغياب' },
+  { key: 'board_view', label: 'لوحة الشهر (ترتيب الموظفات): عرض' },
 ];
 const KEYS = PERMS.map(p => p.key);
 

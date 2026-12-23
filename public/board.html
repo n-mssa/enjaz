@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الشهر — المصنع الوطني</title>
+<link rel="icon" href="logo_ar.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4c7284">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f5f5;--card:#fff;--ink:#22303a;--soft:#65767d;--line:#dde3e5;--band:#4c7284;--acc:#c4472f;--btn:#de5e49;--red:#b3261e;--ok:#2e7d4f;--green:#c5e0b4}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.5 Alexandria,Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+b,strong,h1,h2,th{font-weight:500}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:12px max(3vw,12px)}
+.top{max-width:1100px;margin:auto;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.top img{height:42px}
+h1{margin:0;font-size:24px;line-height:1.2;flex:1;white-space:nowrap;min-width:max-content}
+h2{font-size:18px;margin:0 0 8px}
+.dl{color:#fff;background:#ffffff22;border-radius:10px;padding:8px 12px;font-size:15px;text-decoration:none;white-space:nowrap}
+main{max-width:1100px;margin:auto;padding:14px max(3vw,10px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px}
+.bar label,.lb{display:block;font-size:13px;color:var(--soft)}
+input,select{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;min-height:44px;max-width:100%}
+.btn{border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;background:#fff}
+.btn.go{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:500}
+.btn.yes{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.no{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.55}
+.note{color:var(--soft);font-size:14px;margin:0 0 10px}
+.msg{min-height:24px;font-weight:400;color:var(--ok)}.msg.bad{color:var(--red)}
+.empty{text-align:center;color:var(--soft);padding:30px}
+main{max-width:760px}
+.r{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px}
+.r .n{font-size:20px;font-weight:500;text-align:center;color:var(--soft)}
+.r.top3{border:2px solid var(--band)}.r.top3 .n{background:var(--band);color:#fff;border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
+.r .nm{font-weight:500}.r .s{font-size:22px;font-weight:500;direction:ltr}
+.r .det{font-size:14px;color:var(--soft)}
+.r .slip{grid-column:2/-1;justify-self:start;min-height:36px;font-size:14px}
+#slip{display:none}
+@media print{
+  @page{size:A5 landscape;margin:0}
+  body{background:#fff}header,main{display:none!important}
+  #slip{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100vh;margin:0;padding:12mm;border:3mm solid var(--band);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #slip img{height:22mm}#slip h2{font-size:26pt;margin:4mm 0 2mm;color:var(--acc)}#slip .who{font-size:22pt;font-weight:500;margin:3mm 0}#slip p{font-size:13pt;margin:1mm 0}
+  #slip .sig{display:flex;justify-content:space-between;width:100%;margin-top:10mm;font-size:11pt}
+}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <img src="logo_white.svg" alt="المصنع الوطني">
+  <h1>لوحة الشهر</h1>
+  <a class="dl" id="toHr" hidden href="hr.html">الموارد البشرية</a>
+  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
+</div></header>
+<main>
+  <div class="bar"><div><label for="month">الشهر</label><input type="month" id="month"></div></div>
+  <p class="note" id="info"></p>
+  <div class="card" id="pend" hidden></div>
+  <div id="list"></div>
+  <div id="rest"></div>
+  <div class="card" id="share" hidden></div>
+</main>
+<div id="slip"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const mTxt = m => MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4), hm = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+const k = new URLSearchParams(location.search).get('k');
+let B = null;
+async function load() {
+  const r = await fetch(`api/board${k ? '/public' : ''}?` + new URLSearchParams({ month: $('month').value, ...(k ? { k } : {}) }), { credentials: 'same-origin' });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { location.href = './'; return; }
+  if (!r.ok) { $('list').innerHTML = `<div class="card empty">${esc(j.error || 'صار خطأ')}</div>`; return; }
+  B = j; $('month').value = B.month;
+  $('toHr').hidden = !B.full; $('back').hidden = !!k;
+  $('info').textContent = `100% يعني نفس معدل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. الترتيب للي داومت ${B.need} أيام على الأقل، من أصل ${B.workdays} يوم شغل مسجّل بهاد الشهر.`;
+  $('pend').hidden = !B.pending;
+  if (B.pending) $('pend').innerHTML = `في ${B.pending} حالة بانتظار قرار الموارد البشرية بهاد الشهر، والترتيب ممكن يتغيّر بعدها. <a href="hr.html">افتحي القرارات</a>`;
+  const row = (p, i) => `<div class="r ${p.rank <= 3 ? 'top3' : ''}"><span class="n">${p.rank || '—'}</span><div><div class="nm">${esc(p.name)}</div><div class="det">${p.days} يوم دوام${p.denied_min ? ` · محسوب عليها ${hm(p.denied_min)} ساعة مرفوضة` : ''}</div></div><span class="s">${p.score}%</span>${B.full && p.rank ? `<button class="btn slip" data-i="${i}">اطبعي شهادة تقدير</button>` : ''}</div>`;
+  $('list').innerHTML = B.ranked.map(row).join('') || '<div class="card empty">ما في بيانات كافية بهاد الشهر</div>';
+  $('rest').innerHTML = B.unranked.length ? `<h2 style="margin-top:20px">أيام دوام قليلة، برّا الترتيب</h2>` + B.unranked.map(row).join('') : '';
+  drawShare();
+}
+function drawShare() {
+  $('share').hidden = !B.admin; if (!B.admin) return;
+  const url = B.link && new URL('board.html?k=' + B.link, location.href).href;
+  $('share').innerHTML = `<h2>رابط للموظفات</h2><p class="note">أي حدا معه الرابط بيشوف الأسماء والترتيب بدون حساب. تفاصيل الغياب والقرارات ما بتطلع فيه.</p>
+    ${url ? `<input readonly dir="ltr" value="${esc(url)}" style="width:100%;margin-bottom:8px" aria-label="الرابط"><div class="bar" style="margin:0"><button class="btn go" data-a="copy">نسخ الرابط</button><button class="btn no" data-a="off">إيقاف الرابط</button></div>` : '<button class="btn go" data-a="on">تشغيل الرابط</button>'}`;
+}
+$('share').onclick = async e => {
+  const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+  if (a === 'copy') { const i = $('share').querySelector('input'); i.select(); try { await navigator.clipboard.writeText(i.value); } catch { document.execCommand('copy'); } e.target.textContent = '✓ انتسخ'; return; }
+  const r = await fetch('api/board/link', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on: a === 'on' }) });
+  if (r.ok) { B.link = (await r.json()).link; drawShare(); }
+};
+$('list').onclick = e => {
+  const b = e.target.closest('[data-i]'); if (!b) return; const p = B.ranked[+b.dataset.i];
+  $('slip').innerHTML = `<img src="logo_ar.svg" alt=""><h2>شهادة تقدير</h2><p>تتقدم إدارة المصنع الوطني بالشكر والتقدير إلى</p><div class="who">${esc(p.name)}</div>
+    <p>لتميّزها في العمل خلال شهر ${mTxt(B.month)}</p><p>المركز ${p.rank} · الإنتاجية <bdi dir="ltr">${p.score}%</bdi></p><div class="sig"><span>الموارد البشرية: ....................</span><span>الإدارة: ....................</span></div>`;
+  $('slip').querySelector('img').decode().catch(() => {}).then(() => print());
+};
+$('month').onchange = load;
+load();
+</script>
+</body>
+</html>
