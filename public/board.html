@@ -52,8 +52,8 @@ input{border:1px solid #3a5061;background:#0f1b26;border-radius:10px;padding:6px
 .clock small{display:block;font-size:11px;font-weight:300;color:var(--soft)}
 /* المنصة: الأول بالنص */
 .podium{list-style:none;margin:0 auto 22px;padding:0;max-width:680px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:end}
-.p{--c:var(--teal);--h:92px;display:flex;flex-direction:column;align-items:center;text-align:center}
-.p1{--c:var(--gold);--h:140px;order:2}.p2{order:1}.p3{order:3;--h:66px}
+.p{--h:92px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.p1{--c:var(--gold);--h:140px;order:2}.p2{--c:#cdd8e3;order:1}.p3{--c:#e0884a;order:3;--h:66px}
 .ava{width:76px;height:76px;display:grid;place-items:center;font-size:30px;font-weight:500;color:#0b1520;background:linear-gradient(160deg,#fff8,transparent 60%),var(--c);clip-path:polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%)}
 .p1 .ava{width:96px;height:96px;font-size:38px}
 .glow{filter:drop-shadow(0 0 14px color-mix(in srgb,var(--c) 55%,transparent))}
@@ -146,7 +146,7 @@ async function load() {
     <div class="nm">${esc(p.name)}</div><div class="s">${p.score}%</div><div class="det">${days(p)}</div>${p.denied_min ? `<div class="det">${denied(p).slice(3)}</div>` : ''}${slip(p, i)}<div class="base"><b>${p.rank}</b></div></li>`;
   const rows = list => `<ul class="rows">${list.map(row).join('')}</ul>`;
   $('list').innerHTML = B.ranked.length ? `<ol class="podium">${B.ranked.slice(0, 3).map(stand).join('')}</ol>
-    <p class="note lead"><b>كل شهر في شهادات تقدير للمتميزات</b>100% يعني نفس معدل اللي اشتغلوا على نفس أمر العمل بنفس اليوم. الترتيب للي داومت ${B.need} أيام على الأقل، من أصل ${B.workdays} يوم شغل مسجّل بهاد الشهر.</p>
+    <p class="note lead"><b>كل شهر في شهادات تقدير للمتميزات</b></p>
     <ul class="rows">${B.ranked.slice(3).map((p, i) => row(p, i + 3)).join('')}</ul>` : '<div class="card empty">ما في بيانات كافية بهاد الشهر</div>';
   $('rest').innerHTML = (B.excluded?.length ? `<h2>برّا المكافآت</h2><p class="note">${rules.join('، أو ')}</p>${rows(B.excluded)}` : '')
     + (B.unranked.length ? `<h2>${B.full ? 'أيام دوام قليلة، برّا الترتيب' : 'برّا الترتيب بهاد الشهر'}</h2>${rows(B.unranked)}` : '');
