@@ -10,6 +10,7 @@ const cookieParser = require('cookie-parser');
 const ExcelJS = require('exceljs');
 const hoursPage = require('./hours'); // صفحة ساعات العمل
 const dailyPage = require('./daily'); // التقرير اليومي للعمليات
+const hrPage = require('./hr'); // الموارد البشرية ولوحة الشهر
 const perms = require('./perms'); // صلاحيات الصفحات من صفحة المستخدمين
 const audit = require('./audit'); // سجل التغييرات (للمدير)
 
@@ -136,6 +137,7 @@ async function initDb() {
   await hoursPage.init(pool, { HOURS_USER, HOURS_PASS, HOURS_NAME });
   await perms.init(pool, { HOURS_VIEWERS });
   await dailyPage.init(pool);
+  await hrPage.init(pool);
   await audit.init(pool);
 
   const [[{ n }]] = await pool.query("SELECT COUNT(*) n FROM users WHERE role='admin'");
@@ -200,8 +202,8 @@ const auth = wrap(async (req, res, next) => {
   try { uid = jwt.verify(req.cookies.sid || '', JWT_SECRET).uid; } catch { return fail(res, 401, 'لازم تسجّل دخول'); }
   const [[u]] = await pool.query('SELECT * FROM users WHERE id=?', [uid]);
   if (!u || !u.active) return fail(res, 401, 'لازم تسجّل دخول');
-  // حساب «صفحات محددة» (role = hours) بيوصل بس لساعات العمل والتقرير اليومي، وكل صفحة حسب الصلاحيات المعلّمة إله
-  if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|daily(\/|$)|orders\/[^/]+$|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
+  // حساب «صفحات محددة» (role = hours) بيوصل بس لساعات العمل والتقرير اليومي والموارد البشرية ولوحة الشهر، وكل صفحة حسب الصلاحيات المعلّمة إله
+  if (u.role === 'hours' && !/^\/api\/(hours(\/|$)|daily(\/|$)|hr(\/|$)|board$|orders\/[^/]+$|me$|me\/password$)/.test(req.originalUrl.split('?')[0]))
     return fail(res, 403, 'هاد الحساب لصفحات محددة بس');
   // حساب «ماكينة» (مشغّل بسراج): بس نموذج ماكينته
   // (ولو المدير علّم «ساعات العمل»، كمان صفحة ساعات العمل — الطريقة الصينية)
@@ -587,8 +589,9 @@ app.get('/api/orders/:wo', auth, wrap(async (req, res) => {
   });
 }));
 
-hoursPage.routes(app, { pool, auth, wrap, fail, LISTS });
+hoursPage.routes(app, { pool, auth, wrap, fail, LISTS, penalties: () => hrPage.penalties(pool) });
 dailyPage.routes(app, { pool, auth, wrap, fail, adminOnly });
+hrPage.routes(app, { pool, auth, wrap, fail, adminOnly });
 audit.routes(app, { auth, adminOnly, wrap });
 
 app.use('/api', (req, res) => fail(res, 404, 'مش موجود'));

@@ -260,7 +260,7 @@ const ROW_SQL = `SELECT id, DATE_FORMAT(work_date,'%Y-%m-%d') date, work_order, 
 const shape = r => ({ ...r, lunch: !!r.lunch, prayer: !!r.prayer, evening: !!r.evening, imported: !!r.imported,
   qty: r.qty == null ? null : Number(r.qty) });
 
-function routes(app, { pool, auth, wrap, fail, LISTS }) {
+function routes(app, { pool, auth, wrap, fail, LISTS, penalties }) {
   // الصلاحيات من صفحة المستخدمين: «تسجيل» بيسجّل ويحذف، «عرض» بيشوف الشيت وبينزّله بس. المدير عنده الكل.
   const canEdit = u => perms.has(u, 'hours_edit');
   const canView = u => perms.has(u, 'hours_edit', 'hours_view');
@@ -298,7 +298,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
       spec: Object.fromEntries(SPEC.map(k => [k, o[k]])) }]));
     const lists = Object.fromEntries(SPEC.map(k => [k, LISTS[k]]));
     res.json({ names, max_people: MAX_PEOPLE, orders, lists, role: req.user.role, viewOnly: !canEdit(req.user), admin: req.user.role === 'admin',
-      daily: perms.has(req.user, 'daily_view', 'daily_edit', 'daily_approve') });
+      daily: perms.has(req.user, 'daily_view', 'daily_edit', 'daily_approve'), hr: perms.has(req.user, 'hr'), board: perms.has(req.user, 'hr', 'board_view') });
   });
 
   const schedules = async () => new Map((await pool.query('SELECT name, schedule FROM hours_workers WHERE schedule IS NOT NULL'))[0]
@@ -434,7 +434,7 @@ function routes(app, { pool, auth, wrap, fail, LISTS }) {
     const [rows] = await pool.query(ROW_SQL + ' ORDER BY work_date, id');
     // فترة يختارها المدير (من / لحد). المعدل بيضل محسوب من كل أيام أمر العمل
     const from = isDate(String(req.query.from || '')) ? req.query.from : null, to = isDate(String(req.query.to || '')) ? req.query.to : null;
-    const a = analyze(rows.map(shape), { from, to });
+    const a = analyze(rows.map(shape), { from, to, penalties: await penalties() });
     if (req.user.role !== 'admin') { delete a.people; delete a.weeks; delete a.range; }
     res.json(a);
   }));
@@ -561,7 +561,9 @@ function spreadTeams(rows) {
   return rows.map(r => { const x = r.team && t.get(r.team); return x && x.min ? { ...r, qty: x.qty * (r.minutes || 0) / x.min } : r; });
 }
 
-function analyze(rows, { from = null, to = null } = {}) {
+// penalties: وقت رفضه HR [{ key, date, kind: late/early/absent, minutes }]. بينضاف على ساعات صاحبته بس (من 9 لـ 10
+// وتأخير ساعة مرفوض = الكمية ÷ ساعتين)، وما بيغيّر معدل اليوم اللي بتتقارن فيه زميلاتها.
+function analyze(rows, { from = null, to = null, penalties = [] } = {}) {
   rows = spreadTeams(rows);
   // المعدل اللي بنقارن فيه كل اسم: معدل الفرد لكل اللي اشتغلوا على نفس أمر العمل بنفس اليوم
   // (مجموع الكمية ÷ مجموع ساعات الأشخاص). «+» بالاسم = أكثر من شخص.
@@ -598,38 +600,58 @@ function analyze(rows, { from = null, to = null } = {}) {
   }
   const avgOf = r => groups[r.date + '|' + r.work_order]?.day_avg || null;
 
+  // بالشيت: التأخير على أول سطر إلها باليوم، والخروج البدري على آخر سطر (سطر «نور+صفا» بيضل زي ما هو)
+  const rowDenied = new Map();
+  for (const p of penalties) {
+    if (p.kind === 'absent') continue;
+    const mine = rows.filter(r => r.date === p.date && r.start && r.end && splitNames(r.name).some(n => personKey(n) === p.key));
+    if (!mine.length) continue;
+    const r = mine.reduce((a, b) => ((p.kind === 'late' ? toMin(b.start) < toMin(a.start) : toMin(b.end) > toMin(a.end)) ? b : a));
+    if (splitNames(r.name).length === 1) rowDenied.set(r.id, (rowDenied.get(r.id) || 0) + p.minutes);
+  }
+
   const out = {}, people = new Map(), spell = new Map();
   for (const r of usable) {
     const names = splitNames(r.name), n = names.length || 1, hours = r.minutes / 60;
-    const per = r.qty / n / hours, avg = avgOf(r), diff = avg ? per / avg - 1 : 0;
-    out[r.id] = { people: names, count: n, per_person: r2(per), avg: r2(avg), diff: r4(diff), band: band(diff) };
+    const denied = rowDenied.get(r.id) || 0, per = r.qty / n / (hours + denied / 60), avg = avgOf(r), diff = avg ? per / avg - 1 : 0;
+    out[r.id] = { people: names, count: n, per_person: r2(per), avg: r2(avg), diff: r4(diff), band: band(diff), denied_min: denied };
     const week = weekOf(r.date);
     for (const nm of names) {
       const key = personKey(nm);
       const sp = spell.get(key) || new Map(); sp.set(nm, (sp.get(nm) || 0) + 1); spell.set(key, sp);
-      const blank = () => ({ hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set() });
-      const p = people.get(key) || { weeks: new Map(), all: blank(), range: blank() };
+      const blank = () => ({ hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set(), denied: 0 });
+      const p = people.get(key) || { weeks: new Map(), all: blank(), range: blank(), day: new Map() };
       const w = p.weeks.get(week) || blank();
       const inRange = (from || to) && (!from || r.date >= from) && (!to || r.date <= to);
-      for (const t of inRange ? [w, p.all, p.range] : [w, p.all]) {
+      const dy = p.day.get(r.date) || blank(); p.day.set(r.date, dy);
+      for (const t of inRange ? [w, p.all, p.range, dy] : [w, p.all, dy]) {
         t.hours += hours; t.qty += r.qty / n; t.expected += (avg || per) * hours; t[band(diff)]++; t.days.add(r.date);
       }
       p.weeks.set(week, w); people.set(key, p);
     }
   }
+  // الوقت المرفوض: ساعات بدون إنتاج. المتوقع فيها = معدلها المتوقع بنفس اليوم، وإذا غايبة معدلها المتوقع بكل أيامها
+  const usual = new Map([...people].map(([k, p]) => [k, p.all.expected / p.all.hours]));
+  for (const x of penalties) {
+    const p = people.get(x.key); if (!p) continue;
+    const dy = p.day.get(x.date), h = x.minutes / 60, exp = (dy ? dy.expected / dy.hours : usual.get(x.key)) * h, week = weekOf(x.date);
+    if (!p.weeks.has(week)) p.weeks.set(week, { hours: 0, qty: 0, expected: 0, above: 0, at: 0, below: 0, days: new Set(), denied: 0 });
+    const inRange = (from || to) && (!from || x.date >= from) && (!to || x.date <= to);
+    for (const t of inRange ? [p.weeks.get(week), p.all, p.range] : [p.weeks.get(week), p.all]) { t.hours += h; t.expected += exp; t.denied += x.minutes; }
+  }
   const nameOf = key => [...spell.get(key).entries()].sort((a, b) => b[1] - a[1])[0][0];
-  const fin = (t, name) => {
+  const fin = (t, name, key) => {
     const d = t.expected ? t.qty / t.expected - 1 : 0;
-    return { name, hours: r2(t.hours), qty: r2(t.qty), rate: r2(t.qty / t.hours), diff: r4(d), band: band(d),
+    return { key, name, denied_min: t.denied, hours: r2(t.hours), qty: r2(t.qty), rate: r2(t.qty / t.hours), diff: r4(d), band: band(d),
       above: t.above, at: t.at, below: t.below, days: t.days.size };
   };
   const weeks = new Map();
   const overall = [], ranged = [];
   for (const [key, p] of people) {
     const name = nameOf(key);
-    overall.push(fin(p.all, name));
-    if (p.range.hours) ranged.push(fin(p.range, name));
-    for (const [wk, t] of p.weeks) { if (!weeks.has(wk)) weeks.set(wk, []); weeks.get(wk).push(fin(t, name)); }
+    overall.push(fin(p.all, name, key));
+    if (p.range.hours) ranged.push(fin(p.range, name, key));
+    for (const [wk, t] of p.weeks) { if (!weeks.has(wk)) weeks.set(wk, []); weeks.get(wk).push(fin(t, name, key)); }
   }
   const byDiff = (a, b) => b.diff - a.diff;
   return {
@@ -693,4 +715,4 @@ function reconcile(hrs, ops) {
   return out.sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : a.work_order.localeCompare(b.work_order)));
 }
 
-module.exports = { init, routes, analyze, reconcile, splitNames, personKey };
+module.exports = { init, routes, analyze, reconcile, splitNames, personKey, toMin, isDate, parseSchedule, shape, ROW_SQL, DEFAULT_SCHEDULE };
