@@ -68,9 +68,9 @@ dialog input,dialog select{width:100%;margin-bottom:10px}
 <header><div class="top">
   <img src="logo_white.svg" alt="المصنع الوطني">
   <h1>الموارد البشرية</h1>
-  <a class="dl" href="board.html">لوحة الشهر</a>
-  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
-  <a class="dl" id="out" hidden href="#">خروج</a>
+  <a class="dl" href="board.html" data-nav>لوحة الشهر</a>
+  <a class="dl" id="back" data-nav hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="out" data-nav hidden href="#">خروج</a>
 </div></header>
 <main>
   <div class="tabs" id="tabs"><button data-t="wait" aria-pressed="true">بانتظار القرار</button><button data-t="done" aria-pressed="false">القرارات</button><button data-t="leave" aria-pressed="false">الإجازات</button><button data-t="emp" aria-pressed="false">الموظفين</button></div>
@@ -125,6 +125,7 @@ dialog input,dialog select{width:100%;margin-bottom:10px}
   <div class="msg bad" id="eMsg"></div>
   <div class="bar" style="margin:0"><button class="btn go">حفظ</button><button type="button" class="btn" id="eX">إلغاء</button><button type="button" class="btn no" id="eLeft" style="margin-inline-start:auto"></button></div>
 </form></dialog>
+<script src="nav.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,6 +271,7 @@ $('tabs').onclick = e => {
   for (const [t, id] of [['wait', 'vWait'], ['done', 'vDone'], ['leave', 'vLeave'], ['emp', 'vEmp']]) $(id).hidden = b.dataset.t !== t;
 };
 $('out').onclick = async e => { e.preventDefault(); await api('logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
+Nav.load();
 run(async () => { await loadCases(); await Promise.all([loadEmps(), loadLeaves()]); })();
 </script>
 </body>

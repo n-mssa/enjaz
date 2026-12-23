@@ -61,8 +61,8 @@ main{max-width:760px}
 <header><div class="top">
   <img src="logo_white.svg" alt="المصنع الوطني">
   <h1>لوحة الشهر</h1>
-  <a class="dl" id="toHr" hidden href="hr.html">الموارد البشرية</a>
-  <a class="dl" id="back" hidden href="./">رجوع للنظام</a>
+  <a class="dl" id="toHr" data-nav hidden href="hr.html">الموارد البشرية</a>
+  <a class="dl" id="back" data-nav hidden href="./">رجوع للنظام</a>
 </div></header>
 <main>
   <div class="bar"><div><label for="month">الشهر</label><input type="month" id="month"></div></div>
@@ -73,6 +73,7 @@ main{max-width:760px}
   <div class="card" id="share" hidden></div>
 </main>
 <div id="slip"></div>
+<script src="nav.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +115,7 @@ $('list').onclick = e => {
   $('slip').querySelector('img').decode().catch(() => {}).then(() => print());
 };
 $('month').onchange = load;
+if (!k) Nav.load(); // رابط الموظفات بدون قائمة
 load();
 </script>
 </body>
